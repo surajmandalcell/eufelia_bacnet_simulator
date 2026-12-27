@@ -149,7 +149,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         if (method == "GET")
         {
             if (path == "/") return ("200 OK", LabPanel.Html);
-            if (path is "/api/health" or "/api/status") return ("200 OK", server.Consistent(() => Json(Health)));
+            if (path is "/api/health" or "/api/status") return HealthResponse();
             if (path is "/api/controllers" or "/api/devices") return ("200 OK", server.Consistent(() => Json(Controllers)));
             if (path == "/api/snapshot") return ("200 OK", server.Consistent(() => Json(Snapshot)));
             if (path == "/api/telemetry") return Ok(_telemetry.GetSnapshot());
@@ -319,9 +319,16 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
     }
 
     /// <summary>Returns traffic counters and active faults for GET /api/status and /api/health.</summary>
-    private void Health(Utf8JsonWriter w) => Health(w, server.Packets.Read());
+    private (string Status, byte[] Body) HealthResponse() => server.Consistent(() =>
+    {
+        var state = ReceiverHealth(transport, network.Current);
+        return (state.Status, Json(w => Health(w, server.Packets.Read(), state)));
+    });
 
-    private void Health(Utf8JsonWriter w, PacketRingBuffer.View traffic)
+    internal static (string Status, bool Online, bool Receiving) ReceiverHealth(BacnetUdpTransport wire, LanAddress? card)
+        => wire.IsReceiving ? ("200 OK", card != null, true) : ("503 Service Unavailable", false, false);
+
+    private void Health(Utf8JsonWriter w, PacketRingBuffer.View traffic, (string Status, bool Online, bool Receiving) state)
     {
         var card = network.Current;
         var board = HardwareTelemetry.Read();
@@ -329,7 +336,8 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         w.WriteString("adapter", card?.Name);
         w.WriteString("ip", card?.Address.ToString());
         w.WriteString("broadcast", card?.Broadcast.ToString());
-        w.WriteBoolean("online", card != null);
+        w.WriteBoolean("online", state.Online);
+        w.WriteBoolean("udpReceiving", state.Receiving);
         w.WriteNumber("udpPort", transport.LocalEndPoint.Port);
         w.WriteNumber("rssBytes", Environment.WorkingSet);
         w.WriteNumber("managedBytes", GC.GetTotalMemory(false));
@@ -381,7 +389,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         }, Web);
         var traffic = server.Packets.Read();
         w.WriteStartObject("health");
-        Health(w, traffic);
+        Health(w, traffic, ReceiverHealth(transport, network.Current));
         w.WriteEndObject();
 
         w.WriteStartArray("controllers");

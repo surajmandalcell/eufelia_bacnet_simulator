@@ -42,6 +42,10 @@ public sealed class BacnetUdpTransport : IDisposable
     private readonly TransportOptions _options;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
+    private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _disposed;
+    public Task ReceiveCompletion => _completion.Task;
+    public bool IsReceiving => _loop != null && !_completion.Task.IsCompleted && !_stop.IsCancellationRequested;
     private Task? _renewal;
     private sealed record Lease(IPEndPoint Endpoint, long Expires);
     private volatile Lease? _lease;
@@ -117,16 +121,42 @@ public sealed class BacnetUdpTransport : IDisposable
     public void Start()
     {
         var socket = _socket ?? throw new InvalidOperationException("No UDP socket.");
-        _loop ??= Task.Run(() => _broadcastSocket is null
-            ? ReceiveLoop(socket)
-            : Task.WhenAll(ReceiveLoop(socket), ReceiveLoop(_broadcastSocket)));
+        StartReceiving(token => ReceiveLoop(socket, token),
+            _broadcastSocket is null ? null : token => ReceiveLoop(_broadcastSocket, token));
     }
 
-    private async Task ReceiveLoop(Socket socket)
+    internal void StartReceiving(Func<CancellationToken, Task> primary, Func<CancellationToken, Task>? broadcast = null)
+    {
+        _loop ??= Task.Run(async () =>
+        {
+            if (broadcast == null) await MonitorReceiver(primary);
+            else await Task.WhenAll(MonitorReceiver(primary), MonitorReceiver(broadcast));
+            _completion.TrySetResult();
+        });
+    }
+
+    private async Task MonitorReceiver(Func<CancellationToken, Task> receive)
+    {
+        try
+        {
+            await receive(_stop.Token);
+            if (!_stop.IsCancellationRequested) throw new IOException("Unexpected end of UDP reception.");
+        }
+        catch (Exception e) when (_stop.IsCancellationRequested &&
+            e is OperationCanceledException or ObjectDisposedException or SocketException) { }
+        catch (Exception e)
+        {
+            // Signal failure immediately, even while a second socket is still waiting.
+            _completion.TrySetException(new IOException("BACnet UDP receiver failed.", e));
+            _stop.Cancel();
+        }
+    }
+
+    private async Task ReceiveLoop(Socket socket, CancellationToken token)
     {
         var buffer = new byte[65536];
         var any = new IPEndPoint(IPAddress.Any, 0);
-        while (!_stop.IsCancellationRequested)
+        while (!token.IsCancellationRequested)
         {
             IPEndPoint remote;
             int length;
@@ -134,21 +164,21 @@ public sealed class BacnetUdpTransport : IDisposable
             {
                 if (socket == _broadcastSocket && OperatingSystem.IsMacOS())
                 {
-                    var result = await socket.ReceiveMessageFromAsync(buffer, SocketFlags.None, any, _stop.Token);
+                    var result = await socket.ReceiveMessageFromAsync(buffer, SocketFlags.None, any, token);
                     if (!result.PacketInformation.Address.Equals(_broadcastAddress)) continue;
                     remote = (IPEndPoint)result.RemoteEndPoint;
                     length = result.ReceivedBytes;
                 }
                 else
                 {
-                    var result = await socket.ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token);
+                    var result = await socket.ReceiveFromAsync(buffer, SocketFlags.None, any, token);
                     remote = (IPEndPoint)result.RemoteEndPoint;
                     length = result.ReceivedBytes;
                 }
             }
-            catch (OperationCanceledException) { return; }
-            catch (ObjectDisposedException) { return; }
-            catch (SocketException) { continue; }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset
+                or SocketError.ConnectionRefused or SocketError.MessageSize or SocketError.Interrupted
+                or SocketError.WouldBlock or SocketError.TimedOut) { continue; }
 
             if (IsSelf(remote)) continue; // our own broadcast, looped back by the network stack
             var data = buffer.AsSpan(0, length).ToArray();
@@ -305,8 +335,9 @@ public sealed class BacnetUdpTransport : IDisposable
 
     public void Dispose()
     {
-        if (_stop.IsCancellationRequested) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
+        if (_loop == null) _completion.TrySetResult();
         _broadcastSocket?.Dispose();
         _socket?.Dispose();
         try { Task.WaitAll([_loop ?? Task.CompletedTask, _renewal ?? Task.CompletedTask], TimeSpan.FromSeconds(2)); }
