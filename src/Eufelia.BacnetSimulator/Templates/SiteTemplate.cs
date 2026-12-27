@@ -112,4 +112,7 @@ internal static class TemplateJson
     }
 }
 
-internal sealed class TemplateLimitException : Exception;
+internal sealed class TemplateLimitException : Exception
+{
+    public TemplateLimitException() : base("Template exceeds this server's size or complexity limit.") { }
+}

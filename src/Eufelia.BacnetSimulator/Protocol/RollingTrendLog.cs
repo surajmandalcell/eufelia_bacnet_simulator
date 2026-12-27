@@ -7,6 +7,31 @@ namespace Eufelia.FieldNode.Protocol;
 internal sealed class RollingTrendLog(uint instance, BacnetObject point, int capacity, TimeProvider clock)
     : RecordObject(ObjectType.TrendLog, instance, $"Simulated {point.Name} trend")
 {
+    internal const int DefaultCapacity = 3600;
+
+    internal static BacnetObject? DefaultSource(BacnetDevice device) =>
+        device.Records.Any(r => r.Id.Type == ObjectType.TrendLog) ? null :
+            device.Objects.FirstOrDefault(p => p.Id.Type == ObjectType.AnalogInput);
+
+    internal static int SiteCapacity(Controller[] controllers)
+    {
+        // Allow 16 MiB for retained samples. On 64-bit runtimes a LogRecord (~56 bytes)
+        // retains a boxed value (~24) and a timestamp/reference queue entry (16, up to
+        // twice that during growth). Native logs can also retain a separate read snapshot.
+        const int bytesPerSample = 128;
+        long remaining = (16 << 20) / bytesPerSample;
+        int rolling = 0;
+        foreach (var controller in controllers)
+        {
+            var device = controller.Device;
+            foreach (var log in device.Records.OfType<TrendLogObject>())
+                remaining -= 2L * log.BufferSize;
+            if (DefaultSource(device) != null) rolling++;
+        }
+        if (remaining < rolling) throw new Templates.TemplateLimitException();
+        return rolling == 0 ? DefaultCapacity : Math.Min(DefaultCapacity, (int)(remaining / rolling));
+    }
+
     private readonly Queue<(long At, LogRecord Record)> _samples = [];
     private uint _total;
     protected override IReadOnlyList<PropertyId> OwnProperties { get; } =

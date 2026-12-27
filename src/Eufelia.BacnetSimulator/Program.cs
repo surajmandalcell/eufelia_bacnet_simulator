@@ -55,7 +55,7 @@ try
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
-catch (Exception e) when (e is ArgumentException or SocketException or IOException or UnauthorizedAccessException)
+catch (Exception e) when (e is ArgumentException or TemplateLimitException or SocketException or IOException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine(e.Message);
     Console.Error.WriteLine("Run eufelia-fieldnode --help to see every option.");

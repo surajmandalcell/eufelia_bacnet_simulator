@@ -121,7 +121,7 @@ internal sealed class FieldServer
             _networks = [.. Controllers.Where(n => n.Network != null).Select(n => n.Network!.Value).Distinct()];
             foreach (var node in Controllers)
             {
-                _services[node] = new(node) { Subscribe = (peer, request) => Subscribe(node, peer, request) };
+                _services[node] = new(node, site.TrendCapacity) { Subscribe = (peer, request) => Subscribe(node, peer, request) };
                 _traffic[node] = new();
                 foreach (var point in node.Device.Objects) _history[point] = new(HistoryLength);
             }

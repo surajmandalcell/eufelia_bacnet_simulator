@@ -55,7 +55,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
     }).ToArray());
     private readonly long _start = Stopwatch.GetTimestamp();
     private static readonly string Host = Environment.MachineName;
-    private readonly bool _constrained = (managedHeapBudget ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes) <= (128L << 20);
+    private readonly bool _constrained = CompiledSite.IsConstrained(managedHeapBudget);
     private int _largeRequest;
     private readonly Lazy<HostTelemetrySampler> _telemetry = new(() => new(server.Packets.Totals, () => network.Current?.Name));
     private readonly Lock _streamGate = new();
@@ -386,12 +386,12 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
 
     private CompiledSite CompileTemplate(SiteTemplate template, bool custom)
     {
-        if (!_constrained) return new(template, options, custom);
+        if (!_constrained) return new(template, options, custom, false);
         if (template.Devices.Sum(d => d?.Points.Length ?? 0) > ConstrainedSitePoints)
             throw new TemplateLimitException();
         // Formula strings occupy one JSON token but can compile to many functions and closures.
         int remaining = ConstrainedBehaviorNodes;
-        return new(template, options, custom, () =>
+        return new(template, options, custom, true, () =>
         {
             if (--remaining < 0) throw new TemplateLimitException();
         });

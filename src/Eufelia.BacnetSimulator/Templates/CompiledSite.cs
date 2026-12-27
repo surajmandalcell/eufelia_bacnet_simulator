@@ -11,6 +11,7 @@ internal sealed class CompiledSite
     public SiteTemplate Template { get; }
     public bool Custom { get; private set; }
     public Controller[] Controllers { get; }
+    public int TrendCapacity { get; }
     public Dictionary<uint, Station> Stations { get; } = [];
     public Dictionary<(ushort?, byte), Controller> Routes { get; } = [];
     public int ParallelWorkers => Controllers.Length >= 64 ? Environment.ProcessorCount : 1;
@@ -20,9 +21,12 @@ internal sealed class CompiledSite
     private double _elapsed, _dt;
     private DateTime _now;
 
-    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, null) { }
+    internal static bool IsConstrained(long? heapBytes = null) =>
+        (heapBytes ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes) <= (128L << 20);
 
-    internal CompiledSite(SiteTemplate template, Options options, bool custom, Action? chargeBehaviorNode)
+    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, IsConstrained()) { }
+
+    internal CompiledSite(SiteTemplate template, Options options, bool custom, bool constrained, Action? chargeBehaviorNode = null)
     {
         Template = template;
         Custom = custom;
@@ -60,6 +64,7 @@ internal sealed class CompiledSite
             }
             catch (ArgumentException e) { throw new ArgumentException($"{path}: {e.Message}", e); }
         }
+        TrendCapacity = constrained ? RollingTrendLog.SiteCapacity(Controllers) : RollingTrendLog.DefaultCapacity;
         _samples = [.. samples.Values];
         for (int i = 0; i < _stations.Length; i++)
         {
