@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Eufelia.Core.Device;
 using Eufelia.Core.Protocol;
 using Eufelia.Core.Transport;
@@ -15,10 +16,35 @@ namespace Eufelia.FieldNode.Runtime;
 
 /// <summary>Serves the console, JSON control and monitoring endpoints and the telemetry event stream.</summary>
 internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport transport,
-    FieldServer server, Options options)
+    FieldServer server, Options options, long? managedHeapBudget)
 {
-    private sealed record LoadRequest(string? PresetId = null, string? TemplateJson = null);
+    public LabStatusServer(NetworkMonitor network, BacnetUdpTransport transport, FieldServer server, Options options)
+        : this(network, transport, server, options, null) { }
+
+    private sealed record Request(string Method, string Path, Dictionary<string, string> Headers, int Offset, int Count);
+    private sealed record LoadRequest(string? PresetId = null, TemplateText? TemplateJson = null);
+    [JsonConverter(typeof(TemplateTextConverter))]
+    private sealed record TemplateText(ReadOnlyMemory<byte> Utf8);
+
+    private sealed class TemplateTextConverter : JsonConverter<TemplateText>
+    {
+        public override TemplateText Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.String) throw new JsonException("Expected a JSON string.");
+            // Decode the embedded JSON directly to UTF-8 so large loads never need a UTF-16 copy.
+            int length = reader.HasValueSequence ? checked((int)reader.ValueSequence.Length) : reader.ValueSpan.Length;
+            var data = GC.AllocateUninitializedArray<byte>(length);
+            return new(data.AsMemory(0, reader.CopyString(data)));
+        }
+
+        public override void Write(Utf8JsonWriter writer, TemplateText value, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+    }
+
     private sealed record ServiceRequest(uint DeviceId, string PointName, bool OutOfService);
+    private const int ConstrainedTemplateBytes = 4 << 20, ConstrainedResponseBytes = 8 << 20;
+    private const int ConstrainedTemplateTokens = 200_000, ConstrainedSitePoints = 4096, ConstrainedScaleDevices = 250;
+    private const int ConstrainedBehaviorNodes = 65_536;
     private static readonly JsonSerializerOptions Web = JsonSerializerOptions.Web;
     // A person reads these errors in a terminal, so a quote stays a quote and not \u0027.
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -29,18 +55,15 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
     }).ToArray());
     private readonly long _start = Stopwatch.GetTimestamp();
     private static readonly string Host = Environment.MachineName;
-    private static readonly (string, byte[]) EventStream = ("200 OK", "text/event-stream"u8.ToArray());
-    private readonly HostTelemetrySampler _telemetry = new(() =>
-    {
-        var traffic = server.Packets.Read();
-        return (traffic.Rx, traffic.Tx);
-    }, () => network.Current?.Name);
+    private readonly bool _constrained = (managedHeapBudget ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes) <= (128L << 20);
+    private int _largeRequest;
+    private readonly Lazy<HostTelemetrySampler> _telemetry = new(() => new(server.Packets.Totals, () => network.Current?.Name));
     private readonly Lock _streamGate = new();
     private readonly Task[] _streams = [.. Enumerable.Repeat(Task.CompletedTask, 8)];
 
     public async Task RunAsync(IPAddress address, int port, CancellationToken token)
     {
-        using var telemetry = _telemetry;
+        using var telemetry = _telemetry.Value;
         using var listener = new TcpListener(address, port);
         listener.Start(8);
         Console.WriteLine($"Simulated lab HTTP {listener.LocalEndpoint}");
@@ -79,7 +102,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
             {
                 deadline.CancelAfter(TimeSpan.FromSeconds(5));
                 await stream.WriteAsync(data, deadline.Token);
-                data = await _telemetry.NextEventAsync().WaitAsync(deadline.Token);
+                data = await _telemetry.Value.NextEventAsync().WaitAsync(deadline.Token);
             }
         }
         catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
@@ -100,19 +123,12 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(4));
                 var stream = client.GetStream();
-                var (status, data) = await RequestAsync(stream, buffer, timeout.Token);
-                if (data == EventStream.Item2)
+                if (await ServeAsync(stream, buffer, timeout.Token))
                 {
                     if (TryStream(client, token)) { client = null; continue; }
-                    (status, data) = ("503 Service Unavailable", """{"error":"Too many telemetry streams"}"""u8.ToArray());
+                    await WriteResponseAsync(stream,
+                        ("503 Service Unavailable", """{"error":"Too many telemetry streams"}"""u8.ToArray()), timeout.Token);
                 }
-                var type = data == LabPanel.Html ? "text/html" : "application/json";
-                var headers = Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: {type}; charset=utf-8\r\n" +
-                    $"Content-Length: {data.Length}\r\nConnection: close\r\nCache-Control: no-store\r\n" +
-                    "X-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; " +
-                    "script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n");
-                await stream.WriteAsync(headers, timeout.Token);
-                await stream.WriteAsync(data, timeout.Token);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
             {
@@ -122,18 +138,71 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         }
     }
 
-    private static readonly (string, byte[]) BadRequest = ("400 Bad Request", """{"error":"Invalid request or fault"}"""u8.ToArray());
+    private static readonly (string Status, ReadOnlyMemory<byte> Data) BadRequest =
+        ("400 Bad Request", """{"error":"Invalid request or fault"}"""u8.ToArray());
+    private static readonly (string Status, ReadOnlyMemory<byte> Data) Busy =
+        ("503 Service Unavailable", """{"error":"A template or snapshot request is in progress. Retry shortly."}"""u8.ToArray());
+    private static readonly (string Status, ReadOnlyMemory<byte> Data) TemplateTooLarge =
+        ("413 Content Too Large", """{"error":"Template exceeds this server's size or complexity limit."}"""u8.ToArray());
+    private static readonly (string Status, ReadOnlyMemory<byte> Data) ResponseTooLarge =
+        ("503 Service Unavailable", """{"error":"The active site exceeds this server's response size limit."}"""u8.ToArray());
     private const byte ManualOperator = 8;
 
-    /// <summary>Routes reads and checks the host and body size before accepting changes.</summary>
-    private async Task<(string, byte[])> RequestAsync(NetworkStream stream, byte[] bytes, CancellationToken token)
+    // All readers share one slot for whole-site work, including slow uploads and downloads.
+    internal async Task<bool> ServeAsync(Stream stream, byte[] bytes, CancellationToken token)
+    {
+        var request = await ReadRequestAsync(stream, bytes, token);
+        if (request == null)
+        {
+            await WriteResponseAsync(stream, BadRequest, token);
+            return false;
+        }
+        if (request is { Method: "GET", Path: "/api/telemetry/stream" }) return true;
+        var large = request switch
+        {
+            { Method: "POST", Path: "/api/templates/load" or "/api/templates/validate" } => true,
+            { Method: "GET", Path: "/api/snapshot" or "/api/templates/current" or "/api/controllers" or "/api/devices" } => true,
+            _ => false
+        };
+        if (large && Interlocked.CompareExchange(ref _largeRequest, 1, 0) != 0)
+        {
+            await WriteResponseAsync(stream, Busy, token);
+            return false;
+        }
+        try
+        {
+            (string Status, ReadOnlyMemory<byte> Data) response;
+            try { response = await RouteAsync(stream, bytes, request, token); }
+            catch (TemplateLimitException) { response = TemplateTooLarge; }
+            catch (ResponseLimitException) { response = ResponseTooLarge; }
+            await WriteResponseAsync(stream, response, token);
+            return false;
+        }
+        finally { if (large) Volatile.Write(ref _largeRequest, 0); }
+    }
+
+    private static async Task WriteResponseAsync(Stream stream, (string Status, ReadOnlyMemory<byte> Data) response,
+        CancellationToken token)
+    {
+        var (status, data) = response;
+        var type = data.Equals(LabPanel.Html.AsMemory()) ? "text/html" : "application/json";
+        var retry = data.Equals(Busy.Data) ? "Retry-After: 1\r\n" : "";
+        var headers = Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: {type}; charset=utf-8\r\n" +
+            $"Content-Length: {data.Length}\r\n{retry}Connection: close\r\nCache-Control: no-store\r\n" +
+            "X-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; " +
+            "script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n");
+        await stream.WriteAsync(headers, token);
+        await stream.WriteAsync(data, token);
+    }
+
+    private static async Task<Request?> ReadRequestAsync(Stream stream, byte[] bytes, CancellationToken token)
     {
         int count = 0, end;
         while ((end = bytes.AsSpan(0, count).IndexOf("\r\n\r\n"u8)) < 0)
         {
-            if (count == bytes.Length) return BadRequest;
+            if (count == bytes.Length) return null;
             int read = await stream.ReadAsync(bytes.AsMemory(count), token);
-            if (read == 0) return BadRequest;
+            if (read == 0) return null;
             count += read;
         }
 
@@ -142,21 +211,29 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         foreach (var line in lines.Skip(1))
         {
             var colon = line.IndexOf(':');
-            if (colon <= 0 || !headers.TryAdd(line[..colon], line[(colon + 1)..].Trim())) return BadRequest;
+            if (colon <= 0 || !headers.TryAdd(line[..colon], line[(colon + 1)..].Trim())) return null;
         }
         if (headers.ContainsKey("Transfer-Encoding") ||
-            lines[0].Split(' ') is not [var method, var path, "HTTP/1.1" or "HTTP/1.0"]) return BadRequest;
+            lines[0].Split(' ') is not [var method, var path, "HTTP/1.1" or "HTTP/1.0"]) return null;
+        return new(method, path, headers, end + 4, count);
+    }
+
+    /// <summary>Routes reads and checks the host and body size before accepting changes.</summary>
+    private async Task<(string, ReadOnlyMemory<byte>)> RouteAsync(Stream stream, byte[] bytes, Request request,
+        CancellationToken token)
+    {
+        var (method, path, headers, offset, count) = request;
         if (method == "GET")
         {
             if (path == "/") return ("200 OK", LabPanel.Html);
             if (path is "/api/health" or "/api/status") return HealthResponse();
-            if (path is "/api/controllers" or "/api/devices") return ("200 OK", server.Consistent(() => Json(Controllers)));
-            if (path == "/api/snapshot") return ("200 OK", server.Consistent(() => Json(Snapshot)));
-            if (path == "/api/telemetry") return Ok(_telemetry.GetSnapshot());
-            if (path == "/api/telemetry/stream") return EventStream;
+            if (path is "/api/controllers" or "/api/devices") return ("200 OK", server.Consistent(() => Json(Controllers, WholeSiteLimit)));
+            if (path == "/api/snapshot") return ("200 OK", server.Consistent(() => Json(Snapshot, WholeSiteLimit)));
+            if (path == "/api/telemetry") return Ok(_telemetry.Value.GetSnapshot());
             if (path == "/api/templates") return Ok(new { activeId = server.Site.Template.Id, presets = _presets.Value });
             if (path == "/api/templates/current") return ("200 OK", server.Consistent(() =>
-                JsonSerializer.SerializeToUtf8Bytes(server.Site.Template, TemplateJson.Pretty)));
+                WriteJson(w => JsonSerializer.Serialize(w, server.Site.Template, TemplateJson.Pretty), WholeSiteLimit,
+                    new() { Indented = TemplateJson.Pretty.WriteIndented, Encoder = TemplateJson.Pretty.Encoder })));
         }
         var parts = path.Split('/');
         bool edit = method == "PUT" && parts is ["", "api", "devices", _, "points", _, "behavior"];
@@ -178,33 +255,47 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
             return Forbidden($"Origin '{origin}' does not match host '{host}'. A reverse proxy must pass the Host header on.");
         // The announcement needs no body. One that arrives is still read, so that closing does not reset the connection.
         var announce = path == "/api/broadcast-iam";
-        var limit = path.StartsWith("/api/templates/", StringComparison.Ordinal) ? 16 << 20 :
+        var template = path is "/api/templates/load" or "/api/templates/validate";
+        var limit = template ? (_constrained ? ConstrainedTemplateBytes : 16 << 20) :
             edit ? 64 << 10 : path is "/api/clock" or "/api/out-of-service" ? 2048 : 256;
         if (!int.TryParse(headers.GetValueOrDefault("Content-Length", announce ? "0" : ""), out var length) ||
-            length > limit || length < (announce ? 0 : 1) ||
+            length < (announce ? 0 : 1) ||
             !announce && (!headers.TryGetValue("Content-Type", out var type) ||
                 !type.Split(';')[0].Trim().Equals("application/json", StringComparison.OrdinalIgnoreCase)))
             return BadRequest;
-        var offset = end + 4;
-        var rented = offset + length > bytes.Length ? ArrayPool<byte>.Shared.Rent(length) : null;
+        if (length > limit) return template ? TemplateTooLarge : BadRequest;
+        // Leave large buffers eligible for collection instead of retaining them in the shared pool.
+        if (template && length > bytes.Length - offset)
+        {
+            var body = GC.AllocateUninitializedArray<byte>(length);
+            await ReadBodyAsync(stream, bytes, body, offset, count, token);
+            return Handle(path, parts, body);
+        }
+        var rented = length > bytes.Length - offset ? ArrayPool<byte>.Shared.Rent(length) : null;
         try
         {
             var body = rented == null ? bytes.AsMemory(offset, length) : rented.AsMemory(0, length);
-            var received = Math.Min(length, count - offset);
-            if (rented != null) bytes.AsMemory(offset, received).CopyTo(body);
-            if (received < length) await stream.ReadExactlyAsync(body[received..], token);
+            await ReadBodyAsync(stream, bytes, body, offset, count, token);
             return Handle(path, parts, body);
         }
         finally { if (rented != null) ArrayPool<byte>.Shared.Return(rented); }
     }
 
-    private static (string, byte[]) Forbidden(string error) =>
+    private static async ValueTask ReadBodyAsync(Stream stream, byte[] bytes, Memory<byte> body, int offset, int count,
+        CancellationToken token)
+    {
+        var received = Math.Min(body.Length, count - offset);
+        bytes.AsMemory(offset, received).CopyTo(body);
+        if (received < body.Length) await stream.ReadExactlyAsync(body[received..], token);
+    }
+
+    private static (string, ReadOnlyMemory<byte>) Forbidden(string error) =>
         ("403 Forbidden", JsonSerializer.SerializeToUtf8Bytes(new { error }, Readable));
 
-    private static (string, byte[]) Ok(object result) => ("200 OK", JsonSerializer.SerializeToUtf8Bytes(result, Web));
+    private static (string, ReadOnlyMemory<byte>) Ok(object result) => ("200 OK", JsonSerializer.SerializeToUtf8Bytes(result, Web));
 
     /// <summary>Applies point, template, clock and fault changes or requests a device announcement.</summary>
-    private (string, byte[]) Handle(string path, string[] parts, ReadOnlyMemory<byte> bytes)
+    private (string, ReadOnlyMemory<byte>) Handle(string path, string[] parts, ReadOnlyMemory<byte> bytes)
     {
         var announce = path == "/api/broadcast-iam";
         if (announce)
@@ -219,31 +310,30 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         {
             if (path is not ("/api/write" or "/api/fault"))
             {
-                var json = Encoding.UTF8.GetString(bytes.Span);
                 switch (path)
                 {
                     case "/api/templates/validate":
-                        var candidate = TemplateJson.Parse<SiteTemplate>(json);
-                        _ = new CompiledSite(candidate, options, true);
+                        var candidate = ParseTemplate(bytes.Span);
+                        _ = CompileTemplate(candidate, true);
                         return Ok(new { valid = true, errors = Array.Empty<string>(), deviceCount = candidate.Devices.Length, candidate.PointCount });
                     case "/api/templates/load":
-                        var load = TemplateJson.Parse<LoadRequest>(json);
+                        var load = TemplateJson.Parse<LoadRequest>(bytes.Span, TemplateTokenLimit);
                         if ((load.PresetId == null) == (load.TemplateJson == null))
                             throw new ArgumentException("provide either presetId or templateJson");
-                        var template = load.PresetId != null ? Presets.Get(load.PresetId, new() { Start = server.Clock.Now }) :
-                            TemplateJson.Parse<SiteTemplate>(load.TemplateJson!);
-                        var site = new CompiledSite(template, options, load.TemplateJson != null);
+                        var template = load.PresetId != null ? GetPreset(load.PresetId) :
+                            ParseTemplate(load.TemplateJson!.Utf8.Span);
+                        var site = CompileTemplate(template, load.TemplateJson != null);
                         server.Load(site);
                         return Ok(new { template = template.Summary(site.Custom), clock = server.Clock.View });
                     case "/api/clock":
-                        return Ok(server.SetClock(TemplateJson.Parse<ClockChange>(json)));
+                        return Ok(server.SetClock(TemplateJson.Parse<ClockChange>(bytes.Span)));
                     case "/api/out-of-service":
-                        var change = TemplateJson.Parse<ServiceRequest>(json);
+                        var change = TemplateJson.Parse<ServiceRequest>(bytes.Span);
                         server.SetOutOfService(change.DeviceId, change.PointName, change.OutOfService);
                         return Ok(change);
                     default:
                         if (!uint.TryParse(parts[3], out var id)) throw new ArgumentException("invalid deviceId");
-                        var behavior = TemplateJson.Parse<BehaviorSpec>(json);
+                        var behavior = TemplateJson.Parse<BehaviorSpec>(bytes.Span);
                         server.SetBehavior(id, Uri.UnescapeDataString(parts[5]), behavior);
                         return ("200 OK", JsonSerializer.SerializeToUtf8Bytes(behavior, TemplateJson.Options));
                 }
@@ -281,7 +371,33 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         catch (Exception e) when (e is JsonException or InvalidOperationException) { return BadRequest; }
     }
 
-    private (string, byte[]) Write(JsonElement body)
+    private int TemplateTokenLimit => _constrained ? ConstrainedTemplateTokens : int.MaxValue;
+    private int WholeSiteLimit => _constrained ? ConstrainedResponseBytes : Array.MaxLength;
+
+    private SiteTemplate ParseTemplate(ReadOnlySpan<byte> json) => TemplateJson.Parse<SiteTemplate>(json, TemplateTokenLimit);
+
+    private SiteTemplate GetPreset(string id)
+    {
+        if (_constrained && id.StartsWith("scale:", StringComparison.Ordinal) &&
+            int.TryParse(id.AsSpan(6), out var count) && count is > ConstrainedScaleDevices and <= 4096)
+            throw new TemplateLimitException();
+        return Presets.Get(id, new() { Start = server.Clock.Now });
+    }
+
+    private CompiledSite CompileTemplate(SiteTemplate template, bool custom)
+    {
+        if (!_constrained) return new(template, options, custom);
+        if (template.Devices.Sum(d => d?.Points.Length ?? 0) > ConstrainedSitePoints)
+            throw new TemplateLimitException();
+        // Formula strings occupy one JSON token but can compile to many functions and closures.
+        int remaining = ConstrainedBehaviorNodes;
+        return new(template, options, custom, () =>
+        {
+            if (--remaining < 0) throw new TemplateLimitException();
+        });
+    }
+
+    private (string, ReadOnlyMemory<byte>) Write(JsonElement body)
     {
         // A missing value is an error. Only an explicit null releases an override.
         if (!body.TryGetProperty("deviceId", out var device) || device.ValueKind != JsonValueKind.Number || !device.TryGetUInt32(out var id) ||
@@ -306,20 +422,45 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         catch (BacnetErrorException e) { return ("400 Bad Request", Encoding.ASCII.GetBytes($$"""{"error":"{{e.Code}}"}""")); }
     }
 
-    private static byte[] Json(Action<Utf8JsonWriter> write)
+    private static ReadOnlyMemory<byte> Json(Action<Utf8JsonWriter> write, int? limit = null) => WriteJson(w =>
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        using var w = new Utf8JsonWriter(buffer);
         w.WriteStartObject();
         w.WriteBoolean("simulated", true);
         write(w);
         w.WriteEndObject();
+    }, limit ?? Array.MaxLength);
+
+    private static ReadOnlyMemory<byte> WriteJson(Action<Utf8JsonWriter> write, int limit, JsonWriterOptions options = default)
+    {
+        var buffer = new ResponseBuffer(limit);
+        using var w = new Utf8JsonWriter(buffer, options);
+        write(w);
         w.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.Written;
+    }
+
+    private sealed class ResponseLimitException : Exception;
+
+    private sealed class ResponseBuffer(int limit) : IBufferWriter<byte>
+    {
+        private byte[] _bytes = [];
+        private int _written;
+        public ReadOnlyMemory<byte> Written => _bytes.AsMemory(0, _written);
+        public void Advance(int count) => _written += count;
+        public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            var needed = _written + (long)Math.Max(1, sizeHint);
+            if (needed > limit) throw new ResponseLimitException();
+            if (needed > _bytes.Length)
+                Array.Resize(ref _bytes, (int)Math.Min(limit, Math.Max(needed, Math.Max(256L, 2L * _bytes.Length))));
+            return _bytes.AsMemory(_written);
+        }
     }
 
     /// <summary>Returns traffic counters and active faults for GET /api/status and /api/health.</summary>
-    private (string Status, byte[] Body) HealthResponse() => server.Consistent(() =>
+    private (string Status, ReadOnlyMemory<byte> Data) HealthResponse() => server.Consistent(() =>
     {
         var state = ReceiverHealth(transport, network.Current);
         return (state.Status, Json(w => Health(w, server.Packets.Read(), state)));

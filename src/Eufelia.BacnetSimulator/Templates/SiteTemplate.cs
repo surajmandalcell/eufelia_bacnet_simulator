@@ -90,4 +90,26 @@ internal static class TemplateJson
         try { return JsonSerializer.Deserialize<T>(json, Options) ?? throw new ArgumentException("$: expected object."); }
         catch (JsonException ex) { throw new ArgumentException($"{ex.Path}: {ex.Message}", ex); }
     }
+
+    public static T Parse<T>(ReadOnlySpan<byte> json, int maxTokens = int.MaxValue) where T : class
+    {
+        try
+        {
+            if (maxTokens != int.MaxValue)
+            {
+                // Bound the deserialized object graph even for a compact template with many small values.
+                var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = Options.MaxDepth });
+                try
+                {
+                    while (reader.Read())
+                        if (--maxTokens < 0) throw new TemplateLimitException();
+                }
+                catch (JsonException) { /* The deserializer includes the path in its error. */ }
+            }
+            return JsonSerializer.Deserialize<T>(json, Options) ?? throw new ArgumentException("$: expected object.");
+        }
+        catch (JsonException ex) { throw new ArgumentException($"{ex.Path ?? "$"}: {ex.Message}", ex); }
+    }
 }
+
+internal sealed class TemplateLimitException : Exception;

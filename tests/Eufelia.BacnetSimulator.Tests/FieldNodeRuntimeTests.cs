@@ -12,7 +12,6 @@ namespace Eufelia.Tests;
 public sealed class FieldNodeRuntimeTests(FieldNodeRuntimeTests.PiHost host, ITestOutputHelper output)
     : IClassFixture<FieldNodeRuntimeTests.PiHost>
 {
-    // Eufelia.Tests has no reference to the standalone FieldNode executable.
     private Type RuntimeType(string name) => Assembly.LoadFrom(host.Binary)
         .GetType("Eufelia.FieldNode.Runtime." + name, throwOnError: true)!;
 

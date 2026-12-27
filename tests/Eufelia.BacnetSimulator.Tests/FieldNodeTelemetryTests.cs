@@ -15,7 +15,6 @@ public sealed class FieldNodeTelemetryTests(FieldNodeRuntimeTests.PiHost host, I
     private delegate object? Parser(ReadOnlySpan<byte> text);
     private delegate object? AdapterParser(ReadOnlySpan<byte> text, string? preferred);
 
-    // Eufelia.Tests has no reference to the standalone FieldNode executable.
     private Type RuntimeType(string name) => Assembly.LoadFrom(host.Binary).GetType("Eufelia.FieldNode." + name, throwOnError: true)!;
     private Type Sampler => RuntimeType("Runtime.HostTelemetrySampler");
     private static JsonElement Json(object? value) => JsonSerializer.SerializeToElement(value, value?.GetType() ?? typeof(object), JsonSerializerOptions.Web);

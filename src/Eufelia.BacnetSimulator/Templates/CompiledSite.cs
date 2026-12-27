@@ -20,7 +20,9 @@ internal sealed class CompiledSite
     private double _elapsed, _dt;
     private DateTime _now;
 
-    public CompiledSite(SiteTemplate template, Options options, bool custom)
+    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, null) { }
+
+    internal CompiledSite(SiteTemplate template, Options options, bool custom, Action? chargeBehaviorNode)
     {
         Template = template;
         Custom = custom;
@@ -66,7 +68,7 @@ internal sealed class CompiledSite
             {
                 var p = station.Definition.Points[j];
                 if (p.Behavior == null) continue;
-                try { station.Install(p.Key, p.Behavior); }
+                try { station.Install(p.Key, p.Behavior, chargeBehaviorNode); }
                 catch (ArgumentException ex) { throw new ArgumentException($"devices[{i}].points[{j}].behavior: {ex.Message}", ex); }
             }
         }
@@ -185,12 +187,12 @@ internal sealed class CompiledSite
             _ => definition.ProfileId != null ? "Controller logic" : "Manual"
         };
 
-        public void Install(string key, BehaviorSpec spec)
+        public void Install(string key, BehaviorSpec spec, Action? chargeBehaviorNode = null)
         {
             if (!_index.TryGetValue(key, out int i)) throw new ArgumentException("pointKey: unknown point");
             var point = node.Device.FindByName(key)!;
             var compiler = new BehaviorCompiler(context, point);
-            var executable = compiler.Compile(spec);
+            var executable = compiler.Compile(spec, chargeBehaviorNode);
             _programs[point] = (compiler, executable);
             node.Scripted.Add(point);
             definition.Points[i] = definition.Points[i] with { Behavior = spec };

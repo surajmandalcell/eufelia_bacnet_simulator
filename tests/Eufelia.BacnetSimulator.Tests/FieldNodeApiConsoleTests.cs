@@ -240,7 +240,6 @@ public sealed class FieldNodeApiConsoleTests(FieldNodeApiConsoleTests.Host host)
         Assert.True((await host.Get("/api/status")).TryGetProperty("activeFault", out _));
     }
 
-    // Eufelia.Tests has no reference to the standalone FieldNode executable.
     private Type RuntimeType(string name) => Assembly.LoadFrom(host.Binary).GetType("Eufelia.FieldNode.Runtime." + name, throwOnError: true)!;
     private static T Get<T>(object from, string name) => (T)from.GetType().GetProperty(name)!.GetValue(from)!;
 

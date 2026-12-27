@@ -92,7 +92,7 @@ internal static class LabPanelJs
           const r=await fetch('/api/'+path,{method,signal:AbortSignal.timeout(wait),...(body!==undefined&&{headers:{'Content-Type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body)})});
           if(!r.ok){
             const reply=await r.json().catch(()=>({})), list=reply.errors?.length?reply.errors.map(String):[reply.error||'HTTP '+r.status];
-            throw Object.assign(Error(list.join(' ')),{status:r.status,list});
+            throw Object.assign(Error(list.join(' ')),{status:r.status,list,retryAfter:r.headers.get('Retry-After')});
           }
           return r;
         }
@@ -668,6 +668,11 @@ internal static class LabPanelJs
         const time=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:1});
         function showWire(packets){
           if(!packets){put($('wireempty'),'This simulator version counts packets but does not list them. The RX and TX totals are in the top bar.'); return}
+          if(!packets.length){
+            $('packets').replaceChildren(); $('wire').hidden=true; $('wireempty').hidden=false;
+            if(lastSeq!=null)put($('wireempty'),'No packets in the last minute.');
+            return;
+          }
           // A restarted host counts from the start again.
           const newest=Math.max(0,...packets.map(p=>p.seq)); if(lastSeq!=null&&newest<lastSeq){lastSeq=null; $('packets').replaceChildren()}
           const fresh=packets.filter(p=>lastSeq==null||p.seq>lastSeq).sort((a,b)=>b.seq-a.seq);
@@ -982,8 +987,10 @@ internal static class LabPanelJs
             showDevices(s.controllers); showHealth(s.health,s.metrics); showFleet(); showInspector(); showFault(); showWire(s.packets);
           }catch(e){
             if(run!==lastPoll)return;
-            // Ask for the snapshot again after a restart, because the new host may have it.
-            online=legacy=listed=false; lastTraffic=null; root.classList.add('down'); put($('ip'),'Reconnecting'); if(!devices.length)showFleet(); console.warn(e);
+            if(!(e.status===503&&e.retryAfter)){
+              // Ask for the snapshot again after a restart, because the new host may have it.
+              online=legacy=listed=false; lastTraffic=null; root.classList.add('down'); put($('ip'),'Reconnecting'); if(!devices.length)showFleet(); console.warn(e);
+            }
           }
           // A large site on a slow link gets a longer pause, so the page never asks faster than it can read.
           clearTimeout(timer); timer=setTimeout(poll,Math.max(2000,3*(performance.now()-run)));
