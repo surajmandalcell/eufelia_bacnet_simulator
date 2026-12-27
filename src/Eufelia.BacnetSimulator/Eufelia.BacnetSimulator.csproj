@@ -9,6 +9,7 @@
     <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Eufelia.BacnetSimulator.Tests" />
     <ProjectReference Include="../Eufelia.Bacnet/Eufelia.Bacnet.csproj" />
   </ItemGroup>
 </Project>
