@@ -20,7 +20,9 @@ internal sealed class CompiledSite
     private double _elapsed, _dt;
     private DateTime _now;
 
-    public CompiledSite(SiteTemplate template, Options options, bool custom, Action? chargeBehaviorNode = null)
+    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, null) { }
+
+    internal CompiledSite(SiteTemplate template, Options options, bool custom, Action? chargeBehaviorNode)
     {
         Template = template;
         Custom = custom;

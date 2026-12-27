@@ -14,7 +14,8 @@ public sealed record ForeignDevice(IPEndPoint EndPoint, ushort TimeToLive, DateT
 public sealed class Bbmd
 {
     private const int GraceSeconds = 30;
-    private const int MaxForeignDevices = 512;
+    private const int MaxForeignDevices = 128;
+    private readonly Lock _registrationGate = new();
 
     private readonly ConcurrentDictionary<IPEndPoint, ForeignDevice> _foreign = new();
 
@@ -33,9 +34,13 @@ public sealed class Bbmd
 
     public bool Register(IPEndPoint ep, ushort ttl)
     {
-        if (ForeignDevices.Count >= MaxForeignDevices && !_foreign.ContainsKey(ep)) return false;
-        _foreign[ep] = new(ep, ttl, DateTime.UtcNow.AddSeconds(ttl + GraceSeconds));
-        return true;
+        lock (_registrationGate)
+        {
+            if (ttl == 0) { Remove(ep); return true; }
+            if (ForeignDevices.Count >= MaxForeignDevices && !_foreign.ContainsKey(ep)) return false;
+            _foreign[ep] = new(ep, ttl, DateTime.UtcNow.AddSeconds(ttl + GraceSeconds));
+            return true;
+        }
     }
 
     public bool Remove(IPEndPoint ep) => _foreign.TryRemove(ep, out _);

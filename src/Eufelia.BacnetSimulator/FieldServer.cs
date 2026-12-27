@@ -14,7 +14,8 @@ namespace Eufelia.FieldNode;
 internal sealed class FieldServer
 {
     private const int HistoryLength = 20;
-    private readonly BacnetUdpTransport? _transport;
+    private const int MaxPendingNotifications = 128;
+    private readonly BacnetUdpTransport _transport;
     private readonly CancellationToken _stop;
     private readonly LabBbmdNode? _bbmd;
     private readonly Dictionary<Controller, ServiceDispatcher> _services = [];
@@ -43,8 +44,9 @@ internal sealed class FieldServer
     private sealed class Traffic { public long Rx, Tx; }
 
     private readonly record struct Transaction(Controller Node, BacnetAddress Peer, byte Invoke);
-    private sealed class Pending(Apdu notification)
+    private sealed class Pending(Apdu notification, Subscription owner)
     {
+        public readonly Subscription Owner = owner;
         public readonly Apdu Notification = notification;
         public int Attempts;
         public long Due;
@@ -63,7 +65,7 @@ internal sealed class FieldServer
         public Transaction? Waiting;
     }
 
-    public FieldServer(Options options, BacnetUdpTransport? transport, CompiledSite site, CancellationToken stop)
+    public FieldServer(Options options, BacnetUdpTransport transport, CompiledSite site, CancellationToken stop)
     {
         _transport = transport;
         _stop = stop;
@@ -74,8 +76,6 @@ internal sealed class FieldServer
         Load(site);
         Packets = new(TimeProvider.System, (network, mac) =>
             Site.Routes.GetValueOrDefault((network, network == null ? (byte)0 : mac.FirstOrDefault()))?.Device.Instance);
-        // The site and its HTTP routes can run without attaching a UDP transport.
-        if (transport == null) return;
         if (options.Http != 0)
             transport.Frame += f => Packets.Record(f, sent: f.Source.Equals(transport.LocalEndPoint));
         if (options.Bbmd)
@@ -191,7 +191,7 @@ internal sealed class FieldServer
     public void UpdateNetwork(LanAddress? card)
     {
         _lan = card;
-        if (_bbmd == null || _transport == null) return;
+        if (_bbmd == null) return;
         int port = _transport.LocalEndPoint.Port;
         lock (_gate)
             _bbmd.UpdateNetwork(new(card?.Address ?? IPAddress.Any, port),
@@ -229,7 +229,7 @@ internal sealed class FieldServer
     /// <summary>Announces every controller to the subnet. Returns null while there is no network.</summary>
     public (int Sent, IPEndPoint Target)? BroadcastIAm()
     {
-        if (_lan is not { } card || _transport == null) return null;
+        if (_lan is not { } card) return null;
         int port = _transport.LocalEndPoint.Port, sent = 0;
         IPEndPoint origin = new(card.Address, port), target = new(card.Broadcast, port);
         var whoIs = Apdu.Unconfirmed(UnconfirmedService.WhoIs, []).Encode();
@@ -256,7 +256,6 @@ internal sealed class FieldServer
 
     private void Receive(NpduEvent e)
     {
-        if (_transport == null) return;
         var frame = e.Npdu;
         if (frame.Message != null)
         {
@@ -298,7 +297,11 @@ internal sealed class FieldServer
                 if (frame.Payload is [0x20, _, (byte)ConfirmedService.ConfirmedCovNotification]
                     or [0x50, _, (byte)ConfirmedService.ConfirmedCovNotification, ..] or [0x60 or 0x71, _, _])
                 {
-                    if (_pending.Remove(new(node, peer, frame.Payload[1]))) Notify();
+                    if (_pending.Remove(new(node, peer, frame.Payload[1]), out var pending))
+                    {
+                        pending.Owner.Waiting = null;
+                        Notify();
+                    }
                     return;
                 }
                 if (services.Handle(frame.Payload, peer) is not { } reply) return;
@@ -310,7 +313,6 @@ internal sealed class FieldServer
 
     private void Send(Controller node, BacnetAddress peer, Apdu pdu)
     {
-        if (_transport == null) return;
         var npdu = new Npdu
         {
             SourceNetwork = node.Network, SourceMac = node.Network == null ? [] : [node.Mac],
@@ -341,7 +343,7 @@ internal sealed class FieldServer
             var reply = await FaultScenarios.PrepareReplyAsync(fault, peer.Address, data, _stop);
             lock (_gate)
             {
-                if (_transport == null || !_traffic.TryGetValue(node, out var traffic)) return;
+                if (!_traffic.TryGetValue(node, out var traffic)) return;
                 _transport.SendRaw(reply, peer);
                 Interlocked.Increment(ref traffic.Tx);
             }
@@ -364,7 +366,18 @@ internal sealed class FieldServer
         var previous = _subscriptions.Find(s => s.Node == node && s.Point == point && s.Peer == peer && s.Request.ProcessId == request.ProcessId);
         if (previous != null) Remove(previous);
         if (request.IsCancellation) return;
-        if (_subscriptions.Count >= Math.Max(128, Controllers.Length * 16))
+        int limit = Math.Max(128, Controllers.Length * 16);
+        if (_subscriptions.Count >= limit)
+        {
+            var now = Environment.TickCount64;
+            _subscriptions.RemoveAll(s =>
+            {
+                if (s.Expires > now) return false;
+                if (s.Waiting is { } key) _pending.Remove(key);
+                return true;
+            });
+        }
+        if (_subscriptions.Count >= limit)
             throw new BacnetErrorException(ErrorClass.Resources, ErrorCode.CovSubscriptionFailed);
         _subscriptions.Add(new(node, peer, point, request));
     }
@@ -382,7 +395,8 @@ internal sealed class FieldServer
         {
             var s = _subscriptions[i];
             if (s.Expires <= now) { Remove(s); continue; }
-            if (!_services[s.Node].CanInitiate || s.Waiting is { } key && _pending.ContainsKey(key)) continue;
+            if (!_services[s.Node].CanInitiate || s.Waiting != null) continue;
+            if (s.Request.Confirmed == true && _pending.Count >= MaxPendingNotifications) continue;
             var value = s.Point.PresentValue;
             var status = s.Point.StatusFlags();
             var flags = (bool[])status.Value!;
@@ -393,12 +407,11 @@ internal sealed class FieldServer
                 [(PropertyId.PresentValue, s.Node.Read(s.Point.Id, PropertyId.PresentValue, null)), (PropertyId.StatusFlags, [status])]).Encode();
             if (s.Request.Confirmed == true)
             {
-                if (_pending.Count >= 128 && _pending.Keys.Count(k => k.Node == s.Node && k.Peer == s.Peer) >= 128) continue;
                 Transaction id;
                 do { id = new(s.Node, s.Peer, ++_invoke); } while (_pending.ContainsKey(id));
                 s.Waiting = id;
                 var apdu = Apdu.Confirmed(id.Invoke, ConfirmedService.ConfirmedCovNotification, body);
-                Transmit(id, _pending[id] = new(apdu));
+                Transmit(id, _pending[id] = new(apdu, s));
             }
             else Send(s.Node, s.Peer, Apdu.Unconfirmed(UnconfirmedService.UnconfirmedCovNotification, body));
             (s.Last, s.Flags) = (value, flags);
@@ -434,7 +447,11 @@ internal sealed class FieldServer
             foreach (var (key, p) in _pending)
                 if (p.Due <= Environment.TickCount64)
                 {
-                    if (p.Attempts >= 4 || !_services[key.Node].CanInitiate) _pending.Remove(key);
+                    if (p.Attempts >= 4 || !_services[key.Node].CanInitiate)
+                    {
+                        _pending.Remove(key);
+                        p.Owner.Waiting = null;
+                    }
                     else Transmit(key, p);
                 }
             TickMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;

@@ -19,7 +19,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task A_stalled_template_upload_rejects_other_whole_site_requests_and_releases_the_slot_on_cancellation()
     {
-        var server = CreateServer();
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var upload = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
         using var stalled = new RequestStream("POST", Validate, length: 3 << 20, stallRead: true);
@@ -51,7 +52,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task A_snapshot_holds_the_slot_until_the_body_write_finishes_or_disconnects()
     {
-        var server = CreateServer();
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var stalled = new RequestStream("GET", Snapshot, stallWrite: true);
         Task<bool> pending = Serve(server, stalled, timeout.Token);
@@ -73,7 +75,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task Pi_rejects_excess_body_bytes_and_complexity_without_changing_the_site()
     {
-        var server = CreateServer();
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var oversized = new RequestStream("POST", Validate, length: (4 << 20) + 1);
         await Serve(server, oversized, timeout.Token);
@@ -110,7 +113,8 @@ public sealed class FieldNodeMemoryTests
     public async Task Built_in_sites_load_snapshot_export_validate_and_reload_within_the_Pi_limits(string preset,
         int devices, int points)
     {
-        var server = CreateServer();
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var load = await Json(server, Load, timeout.Token, JsonSerializer.Serialize(new { presetId = preset }));
         Assert.Equal(preset, load.GetProperty("template").GetProperty("id").GetString());
@@ -144,7 +148,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task Pi_bounds_the_total_compiled_behavior_graph_in_small_templates()
     {
-        var server = CreateServer();
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var behavior = new BehaviorSpec { Kind = "expression", Formula = string.Join('-', Enumerable.Repeat("1", 100)) };
         var points = Enumerable.Range(0, 660).Select(i => new PointTemplate($"Probe {i}", Behavior: behavior)).ToArray();
@@ -163,7 +168,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task Larger_scale_presets_remain_available_with_a_larger_heap()
     {
-        var server = CreateServer(512L << 20);
+        using var fixture = new ServerFixture(512L << 20);
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var loaded = await Json(server, Load, timeout.Token, """{"presetId":"scale:251"}""");
         Assert.Equal(251, loaded.GetProperty("template").GetProperty("deviceCount").GetInt32());
@@ -172,7 +178,8 @@ public sealed class FieldNodeMemoryTests
     [Fact]
     public async Task The_HTTP_server_uses_the_runtime_heap_budget_by_default()
     {
-        var server = CreateServer(heapBytes: null);
+        using var fixture = new ServerFixture(heapBytes: null);
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var request = new RequestStream("POST", Load, body: """{"presetId":"scale:251"}""");
         await Serve(server, request, timeout.Token);
@@ -181,12 +188,21 @@ public sealed class FieldNodeMemoryTests
     }
 
     [Fact]
+    public void Existing_constructor_signatures_are_available_to_reflection_callers()
+    {
+        Assert.NotNull(typeof(CompiledSite).GetConstructor([typeof(SiteTemplate), typeof(Options), typeof(bool)]));
+        Assert.NotNull(typeof(LabStatusServer).GetConstructor(
+            [typeof(NetworkMonitor), typeof(BacnetUdpTransport), typeof(FieldServer), typeof(Options)]));
+    }
+
+    [Fact]
     public async Task Pi_returns_a_complete_error_for_an_oversized_site_response_and_recovers()
     {
         var options = new Options();
         // Each character is escaped as six JSON bytes.
         var site = Presets.Get(Presets.Lab, options) with { Description = new string('é', (8 << 20) / 6 + 1) };
-        var server = CreateServer(initialSite: site);
+        using var fixture = new ServerFixture(initialSite: site);
+        var server = fixture.Server;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         foreach (var path in new[] { Current, Snapshot })
         {
@@ -230,12 +246,21 @@ public sealed class FieldNodeMemoryTests
         Assert.Equal(83, Assert.Single(ring.Read().Packets).Seq);
     }
 
-    private static LabStatusServer CreateServer(long? heapBytes = PiHeapBytes, SiteTemplate? initialSite = null)
+    private sealed class ServerFixture : IDisposable
     {
-        var options = new Options();
-        var site = new CompiledSite(initialSite ?? Presets.Get(Presets.Lab, options), options, initialSite != null);
-        var simulation = new FieldServer(options, null, site, CancellationToken.None);
-        return new(new(IPAddress.Loopback), null, simulation, options, heapBytes);
+        private readonly BacnetUdpTransport _transport = new(new(), new(IPAddress.Loopback, 47808), (_, _) => { });
+        public LabStatusServer Server { get; }
+
+        public ServerFixture(long? heapBytes = PiHeapBytes, SiteTemplate? initialSite = null)
+        {
+            _transport.StartReceiving(token => Task.Delay(Timeout.Infinite, token));
+            var options = new Options();
+            var site = new CompiledSite(initialSite ?? Presets.Get(Presets.Lab, options), options, initialSite != null);
+            var simulation = new FieldServer(options, _transport, site, CancellationToken.None);
+            Server = new(new(IPAddress.Loopback), _transport, simulation, options, heapBytes);
+        }
+
+        public void Dispose() => _transport.Dispose();
     }
 
     private static Task<bool> Serve(LabStatusServer server, RequestStream request, CancellationToken token) =>

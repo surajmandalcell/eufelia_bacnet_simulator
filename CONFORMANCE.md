@@ -60,8 +60,9 @@ when all slots are empty. Minimum on and off times (slot 6) are not simulated.
 ## Change of value
 
 Analog objects notify when the value moves by `COV_Increment`, binary and multi-state
-objects on every change, and all of them when `Status_Flags` change. The limit is 128
-subscriptions, or 16 for each controller on larger sites. A confirmed notification is
+objects on every change, and all of them when `Status_Flags` change. The site shares
+128 subscriptions or 16 times the number of controllers, whichever is greater.
+Up to 128 notifications can await confirmation across the site. A confirmed notification is
 sent up to four times, three seconds apart. A template load ends every subscription.
 
 ## Segmentation

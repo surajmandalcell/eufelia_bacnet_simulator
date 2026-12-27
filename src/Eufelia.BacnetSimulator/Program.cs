@@ -45,6 +45,7 @@ try
     using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
     while (await timer.WaitForNextTickAsync(stop.Token))
     {
+        if (transport.ReceiveCompletion.IsCompleted) await transport.ReceiveCompletion;
         if (http.IsFaulted) await http;
         var previous = network.Current;
         network.Refresh();
