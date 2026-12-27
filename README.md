@@ -164,7 +164,7 @@ Everything the console does goes through these endpoints on port 8425.
 | `GET /api/status` | Alias for `/api/health` |
 | `GET /api/controllers` | Every controller with its main points |
 | `GET /api/devices` | Alias for `/api/controllers`. Read the `controllers` array |
-| `GET /api/snapshot` | All controllers, points, held priorities, clock and recent frames |
+| `GET /api/snapshot` | All controllers, points, held priorities, clock and up to 50 packet summaries from the past 60 seconds |
 | `GET /api/telemetry` | The last 60 seconds of host CPU, memory, network and disk |
 | `GET /api/telemetry/stream` | The same as Server-Sent Events, once per second, for up to 8 clients |
 | `GET /api/templates` | Presets and the active site |
@@ -179,6 +179,16 @@ Everything the console does goes through these endpoints on port 8425.
 | `POST /api/broadcast-iam` | Announce every controller again |
 
 `priority` is 8 when you leave it out. A `null` value releases that priority.
+
+Template uploads, exports, controller lists and snapshots share one request slot.
+If the slot is busy, the API returns `503 Service Unavailable` with `Retry-After: 1`.
+On hosts with a .NET heap budget of 128 MiB or less, template request bodies are
+limited to 4 MiB and whole-site responses to 8 MiB. Template uploads also have
+complexity limits, including 4,096 points per site. The API returns `413 Content Too Large`
+when a template exceeds those limits and `503 Service Unavailable` when a whole-site
+response exceeds its size limit. All three built-in sites fit. Generated
+`scale:` sites above 250 controllers require a larger heap for HTTP loading.
+Packet summaries expire during idle periods, while traffic totals count the whole run.
 
 ```sh
 curl http://127.0.0.1:8425/api/write -H 'Content-Type: application/json' \

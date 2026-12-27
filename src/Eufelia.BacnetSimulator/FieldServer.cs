@@ -14,7 +14,7 @@ namespace Eufelia.FieldNode;
 internal sealed class FieldServer
 {
     private const int HistoryLength = 20;
-    private readonly BacnetUdpTransport _transport;
+    private readonly BacnetUdpTransport? _transport;
     private readonly CancellationToken _stop;
     private readonly LabBbmdNode? _bbmd;
     private readonly Dictionary<Controller, ServiceDispatcher> _services = [];
@@ -63,7 +63,7 @@ internal sealed class FieldServer
         public Transaction? Waiting;
     }
 
-    public FieldServer(Options options, BacnetUdpTransport transport, CompiledSite site, CancellationToken stop)
+    public FieldServer(Options options, BacnetUdpTransport? transport, CompiledSite site, CancellationToken stop)
     {
         _transport = transport;
         _stop = stop;
@@ -74,6 +74,8 @@ internal sealed class FieldServer
         Load(site);
         Packets = new(TimeProvider.System, (network, mac) =>
             Site.Routes.GetValueOrDefault((network, network == null ? (byte)0 : mac.FirstOrDefault()))?.Device.Instance);
+        // The site and its HTTP routes can run without attaching a UDP transport.
+        if (transport == null) return;
         if (options.Http != 0)
             transport.Frame += f => Packets.Record(f, sent: f.Source.Equals(transport.LocalEndPoint));
         if (options.Bbmd)
@@ -189,7 +191,7 @@ internal sealed class FieldServer
     public void UpdateNetwork(LanAddress? card)
     {
         _lan = card;
-        if (_bbmd == null) return;
+        if (_bbmd == null || _transport == null) return;
         int port = _transport.LocalEndPoint.Port;
         lock (_gate)
             _bbmd.UpdateNetwork(new(card?.Address ?? IPAddress.Any, port),
@@ -227,7 +229,7 @@ internal sealed class FieldServer
     /// <summary>Announces every controller to the subnet. Returns null while there is no network.</summary>
     public (int Sent, IPEndPoint Target)? BroadcastIAm()
     {
-        if (_lan is not { } card) return null;
+        if (_lan is not { } card || _transport == null) return null;
         int port = _transport.LocalEndPoint.Port, sent = 0;
         IPEndPoint origin = new(card.Address, port), target = new(card.Broadcast, port);
         var whoIs = Apdu.Unconfirmed(UnconfirmedService.WhoIs, []).Encode();
@@ -254,6 +256,7 @@ internal sealed class FieldServer
 
     private void Receive(NpduEvent e)
     {
+        if (_transport == null) return;
         var frame = e.Npdu;
         if (frame.Message != null)
         {
@@ -307,6 +310,7 @@ internal sealed class FieldServer
 
     private void Send(Controller node, BacnetAddress peer, Apdu pdu)
     {
+        if (_transport == null) return;
         var npdu = new Npdu
         {
             SourceNetwork = node.Network, SourceMac = node.Network == null ? [] : [node.Mac],
@@ -337,7 +341,7 @@ internal sealed class FieldServer
             var reply = await FaultScenarios.PrepareReplyAsync(fault, peer.Address, data, _stop);
             lock (_gate)
             {
-                if (!_traffic.TryGetValue(node, out var traffic)) return;
+                if (_transport == null || !_traffic.TryGetValue(node, out var traffic)) return;
                 _transport.SendRaw(reply, peer);
                 Interlocked.Increment(ref traffic.Tx);
             }

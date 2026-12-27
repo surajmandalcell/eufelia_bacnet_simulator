@@ -7,22 +7,25 @@ namespace Eufelia.FieldNode.Runtime;
 internal sealed record Packet(long Seq, DateTime Utc, bool Sent, string RemoteIp, int RemotePort,
     uint? DeviceId, string Service, string Summary, int Bytes);
 
-/// <summary>The last 80 BACnet datagrams, the totals, and one minute of packets per second. Safe from any thread.</summary>
+/// <summary>Up to 80 datagrams from the last minute, lifetime totals and one minute of rates. Safe from any thread.</summary>
 /// <param name="deviceAt">Finds the simulated device at a network number and MAC. No network means the local device.</param>
 internal sealed class PacketRingBuffer(TimeProvider clock, Func<ushort?, byte[], uint?> deviceAt)
 {
     public const int Capacity = 80, Seconds = 60;
     private const int MaxSummary = 120;
+    private static readonly TimeSpan Retention = TimeSpan.FromSeconds(Seconds);
+    private readonly record struct Entry(Packet? Packet, long RecordedAt);
 
     /// <summary>Rates run from the oldest second to the current one. Packets run from the newest to the oldest.</summary>
     internal sealed record View(long Rx, long Tx, int[] RxRate, int[] TxRate, Packet[] Packets);
 
     private readonly Lock _gate = new();
-    private readonly Packet[] _packets = new Packet[Capacity];
+    private readonly Entry[] _packets = new Entry[Capacity];
     private readonly int[] _rxRate = new int[Seconds], _txRate = new int[Seconds];
     // Monotonic, because a Pi has no battery clock and jumps when NTP answers.
     private readonly long _start = clock.GetTimestamp();
     private long _rx, _tx, _second;
+    private int _packetCount;
 
     public void Record(FrameEvent frame, bool sent)
     {
@@ -31,12 +34,24 @@ internal sealed class PacketRingBuffer(TimeProvider clock, Func<ushort?, byte[],
         if (summary.Length > MaxSummary) summary = summary[..MaxSummary] + "…";
         lock (_gate)
         {
-            Advance();
+            var now = clock.GetTimestamp();
+            Advance(now);
             if (sent) { _tx++; _txRate[_second % Seconds]++; }
             else { _rx++; _rxRate[_second % Seconds]++; }
             var seq = _rx + _tx;
-            _packets[seq % Capacity] = new(seq, frame.Utc, sent, remote.Address.ToString(), remote.Port,
-                device, service, summary, frame.Data.Length);
+            _packets[seq % Capacity] = new(new(seq, frame.Utc, sent, remote.Address.ToString(), remote.Port,
+                device, service, summary, frame.Data.Length), now);
+            if (_packetCount < Capacity) _packetCount++;
+        }
+    }
+
+    // The host sampler calls this once a second even without HTTP clients or incoming packets.
+    public (long Rx, long Tx) Totals()
+    {
+        lock (_gate)
+        {
+            Advance(clock.GetTimestamp());
+            return (_rx, _tx);
         }
     }
 
@@ -44,20 +59,26 @@ internal sealed class PacketRingBuffer(TimeProvider clock, Func<ushort?, byte[],
     {
         lock (_gate)
         {
-            Advance();
+            Advance(clock.GetTimestamp());
             var total = _rx + _tx;
             int[] Ordered(int[] rate) => [.. Enumerable.Range(1, Seconds).Select(i => rate[(_second + i) % Seconds])];
             return new(_rx, _tx, Ordered(_rxRate), Ordered(_txRate),
-                [.. Enumerable.Range(0, (int)Math.Min(total, Capacity)).Select(i => _packets[(total - i) % Capacity])]);
+                [.. Enumerable.Range(0, _packetCount).Select(i => _packets[(total - i) % Capacity].Packet!)]);
         }
     }
 
-    // Clears the buckets of the seconds that passed since the last call.
-    private void Advance()
+    private void Advance(long timestamp)
     {
-        var now = (long)clock.GetElapsedTime(_start).TotalSeconds;
+        var now = (long)clock.GetElapsedTime(_start, timestamp).TotalSeconds;
         for (var s = Math.Max(_second + 1, now - Seconds + 1); s <= now; s++) _rxRate[s % Seconds] = _txRate[s % Seconds] = 0;
         _second = now;
+        while (_packetCount > 0)
+        {
+            var oldest = (_rx + _tx - _packetCount + 1) % Capacity;
+            if (clock.GetElapsedTime(_packets[oldest].RecordedAt, timestamp) < Retention) break;
+            _packets[oldest] = default;
+            _packetCount--;
+        }
     }
 
     // Runs in the UDP receive loop on hostile input, so a bad frame becomes a row and never an exception.

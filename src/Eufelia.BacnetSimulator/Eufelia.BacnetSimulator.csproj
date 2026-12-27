@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Eufelia.Bacnet/Eufelia.Bacnet.csproj" />
+    <InternalsVisibleTo Include="Eufelia.BacnetSimulator.Tests" />
   </ItemGroup>
 </Project>
