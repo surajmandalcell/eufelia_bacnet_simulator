@@ -231,6 +231,7 @@ internal sealed class FieldServer
     {
         if (_lan is not { } card) return null;
         int port = _transport.LocalEndPoint.Port, sent = 0;
+        bool subnetFailed = false;
         IPEndPoint origin = new(card.Address, port), target = new(card.Broadcast, port);
         var whoIs = Apdu.Unconfirmed(UnconfirmedService.WhoIs, []).Encode();
         lock (_gate)
@@ -244,14 +245,17 @@ internal sealed class FieldServer
                     DestinationNetwork = Npdu.GlobalBroadcast, Payload = iam.Encode()
                 };
                 var data = new Bvlc(BvlcFunction.OriginalBroadcastNpdu, npdu.Encode()).Encode();
-                try { _transport.SendRaw(data, target); }
-                catch (SocketException) { return null; }
-                Interlocked.Increment(ref _traffic[node].Tx);
-                sent++;
+                try
+                {
+                    _transport.SendRaw(data, target);
+                    Interlocked.Increment(ref _traffic[node].Tx);
+                    sent++;
+                }
+                catch (SocketException) { subnetFailed = true; }
                 // Foreign devices are outside the subnet and get their copy from the BBMD.
                 _bbmd?.Handle(data, origin, _transport.SendRaw, Receive);
             }
-        return (sent, target);
+        return subnetFailed && sent == 0 ? null : (sent, target);
     }
 
     private void Receive(NpduEvent e)
