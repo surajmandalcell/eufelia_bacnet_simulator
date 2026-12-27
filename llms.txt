@@ -1,0 +1,103 @@
+# Eufelia BACnet Simulator
+
+BACnet/IP simulator for isolated training networks. All controller readings are simulated.
+Repository: https://github.com/surajmandalcell/eufelia_bacnet_simulator
+.NET 10 SDK. UDP 47808, HTTP 8425. Protocol revision 14. No authentication.
+Use --bind 127.0.0.1 for local tests. Never connect to live equipment.
+
+## Build, test and run from the repository root
+dotnet build -c Release
+dotnet test -c Release
+dotnet run --project src/Eufelia.BacnetSimulator -c Release -- --bind 127.0.0.1 --start 2026-07-15T14:00 --speed 0
+Check readiness with curl http://127.0.0.1:8425/api/status
+For repeatable tests, set --start and hold the simulated clock with --speed 0.
+
+## CLI
+-h, --help
+--template lab-10-vendors|office-3floor-50|campus-250|scale:N|FILE.json (N=50..4096)
+--profile all|siemens-pxc36|jci-fec2611|alc-zn551|distech-ecy303|delta-ebmgr|honeywell-spyder|belimo-ev100|schneider-mpv
+--device-id BASE (0..4194302)
+--name NAME (1..64 characters)
+--bind IPv4 (program default 0.0.0.0, Quick Start uses 127.0.0.1)
+--port PORT (default 47808)
+--status-http PORT (default 8425, 0 disables HTTP)
+--allowed-host NAME (repeatable, host or IP without scheme or port, for HTTP writes). FIELDNODE_ALLOWED_HOSTS also accepts comma-separated names.
+--bbmd (foreign device registration and broadcast forwarding)
+--start ISO-8601 (years 1900..2154)
+--speed 0|1|10|60|300 (default 1)
+--small-apdu BYTES (50..1476)
+--max-master N (1..127, default 64)
+--fault KEY or --fault DEVICE_ID:KEY (repeat for individual devices)
+--storm (one loopback burst of 24 Who-Is frames)
+--storm-target IPv4[:PORT] (requires --storm, one local subnet host only)
+
+## lab-10-vendors
+7001 AHU-01_PXC36 | Siemens PXC36.1-E.D | network 3000 MAC 1
+5101 VAV-101_FEC2611 | Johnson Controls FEC2611 | network 3000 MAC 2
+2401 VAV-102_ZN551 | Automated Logic ZN551 | network 3000 MAC 3
+3641 FCU-103_ECY303 | Distech ECY-303 | network 3000 MAC 4
+1701 VAV-104_PUB6438S | Honeywell PUB6438S | network 3000 MAC 5
+4231 EV-01_Belimo | Belimo EV100 | network 3000 MAC 6
+1001 VAV-105_MPV7A | Schneider MP-V-7A | network 3000 MAC 7
+8001 RTR-01_eBMGR | Delta eBMGR, router | network 3000
+8002 VAV-201_DAC606 | Delta DAC-606 | virtual MS/TP 3001 MAC 11
+8003 VAV-202_DAC606 | Delta DAC-606 | virtual MS/TP 3001 MAC 12
+
+## Fault IDs
+stuck-damper | Feedback stays at 8% as the command changes | example --fault 5101:stuck-damper
+sensor-drift | The reading climbs up to 6 °C too high | example --fault 2401:sensor-drift
+fighting-coils | Cooling and heating run together | example --fault 3641:fighting-coils
+override-locked | The output stays at 85% | example --fault 1001:override-locked
+out-of-service-frozen | The reading stands still | example --fault 7001:out-of-service-frozen
+low-delta-t | Return water is almost as cold as supply | example --fault 4231:low-delta-t
+slow-controller | Replies take an extra 800 ms | example --fault 1701:slow-controller
+malformed-reply | Loopback clients receive a truncated packet | example --fault 8001:malformed-reply
+none | Clear a fault
+
+## REST and SSE at http://127.0.0.1:8425
+GET /api/status | Alias for /api/health
+GET /api/devices | Alias for /api/controllers, read the controllers array
+GET /api/health | State, memory, traffic totals and active faults
+GET /api/controllers | Every controller with its main points
+GET /api/snapshot | All points, held priorities, clock and recent frames
+GET /api/telemetry | The last 60 seconds of the host computer
+GET /api/telemetry/stream | The same as SSE, once per second, up to 8 clients
+GET /api/templates | Presets and the active site
+GET /api/templates/current | The active site as JSON, with your edits
+POST /api/write | Write a point. Priority is 8 when you leave it out, null releases it
+POST /api/out-of-service | Take a point out of service
+POST /api/fault | Start a fault, or clear it with "none"
+POST /api/clock | Speed, pause or move the clock
+POST /api/broadcast-iam | Announce every controller again
+POST /api/templates/validate | Send raw site JSON and check valid even on HTTP 200
+POST /api/templates/load | Switch to another building
+PUT /api/devices/{id}/points/{name}/behavior | Replace the behavior of one point
+Send writes as application/json. The lowest numbered non-null priority wins (1..16).
+POST /api/write {"deviceId":1001,"pointName":"EffTempSp","value":19.5,"priority":8}
+POST /api/write {"deviceId":1001,"pointName":"EffTempSp","value":null,"priority":8}
+POST /api/fault {"deviceId":5101,"fault":"stuck-damper"}
+POST /api/fault {"deviceId":5101,"fault":"none"}
+curl -N http://127.0.0.1:8425/api/telemetry/stream
+
+## License
+MIT License
+
+Copyright (c) 2026 Suraj Mandal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
