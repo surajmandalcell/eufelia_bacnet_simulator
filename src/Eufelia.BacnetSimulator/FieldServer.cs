@@ -168,11 +168,11 @@ internal sealed class FieldServer
         }
     }
 
-    public void SetBehavior(uint deviceId, string key, BehaviorSpec behavior)
+    public void SetBehavior(uint deviceId, string key, BehaviorSpec behavior, bool constrained = false)
     {
         lock (_gate)
         {
-            Site.Change(deviceId, key, behavior, Clock);
+            Site.Change(deviceId, key, behavior, Clock, constrained);
             Notify();
         }
     }
