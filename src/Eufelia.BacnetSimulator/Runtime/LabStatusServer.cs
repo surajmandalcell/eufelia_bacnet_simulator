@@ -44,7 +44,6 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
     private sealed record ServiceRequest(uint DeviceId, string PointName, bool OutOfService);
     private const int ConstrainedTemplateBytes = 4 << 20, ConstrainedResponseBytes = 8 << 20;
     private const int ConstrainedTemplateTokens = 200_000, ConstrainedSitePoints = 4096, ConstrainedScaleDevices = 250;
-    private const int ConstrainedBehaviorNodes = 65_536;
     private static readonly JsonSerializerOptions Web = JsonSerializerOptions.Web;
     // A person reads these errors in a terminal, so a quote stays a quote and not \u0027.
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -55,7 +54,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
     }).ToArray());
     private readonly long _start = Stopwatch.GetTimestamp();
     private static readonly string Host = Environment.MachineName;
-    private readonly bool _constrained = (managedHeapBudget ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes) <= (128L << 20);
+    private readonly bool _constrained = CompiledSite.IsConstrained(managedHeapBudget);
     private int _largeRequest;
     private readonly Lazy<HostTelemetrySampler> _telemetry = new(() => new(server.Packets.Totals, () => network.Current?.Name));
     private readonly Lock _streamGate = new();
@@ -334,7 +333,7 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
                     default:
                         if (!uint.TryParse(parts[3], out var id)) throw new ArgumentException("invalid deviceId");
                         var behavior = TemplateJson.Parse<BehaviorSpec>(bytes.Span);
-                        server.SetBehavior(id, Uri.UnescapeDataString(parts[5]), behavior);
+                        server.SetBehavior(id, Uri.UnescapeDataString(parts[5]), behavior, _constrained);
                         return ("200 OK", JsonSerializer.SerializeToUtf8Bytes(behavior, TemplateJson.Options));
                 }
             }
@@ -386,15 +385,9 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
 
     private CompiledSite CompileTemplate(SiteTemplate template, bool custom)
     {
-        if (!_constrained) return new(template, options, custom);
-        if (template.Devices.Sum(d => d?.Points.Length ?? 0) > ConstrainedSitePoints)
+        if (_constrained && template.Devices.Sum(d => d?.Points.Length ?? 0) > ConstrainedSitePoints)
             throw new TemplateLimitException();
-        // Formula strings occupy one JSON token but can compile to many functions and closures.
-        int remaining = ConstrainedBehaviorNodes;
-        return new(template, options, custom, () =>
-        {
-            if (--remaining < 0) throw new TemplateLimitException();
-        });
+        return new(template, options, custom, _constrained);
     }
 
     private (string, ReadOnlyMemory<byte>) Write(JsonElement body)

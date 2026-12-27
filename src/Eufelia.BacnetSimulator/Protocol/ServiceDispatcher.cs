@@ -26,12 +26,13 @@ public sealed class ServiceDispatcher
         _guard = new(device.MaxApdu, device.SendsSegments, clock);
     }
 
-    internal ServiceDispatcher(Controller controller) : this(controller.Device, TimeProvider.System)
+    internal ServiceDispatcher(Controller controller) : this(controller, RollingTrendLog.DefaultCapacity) { }
+
+    internal ServiceDispatcher(Controller controller, int trendCapacity) : this(controller.Device, TimeProvider.System)
     {
         _controller = controller;
-        if (!_device.Records.Any(r => r.Id.Type == ObjectType.TrendLog) &&
-            _device.Objects.FirstOrDefault(p => p.Id.Type == ObjectType.AnalogInput) is { } point)
-            AddTrend(1, point.Id, 3600);
+        if (RollingTrendLog.DefaultSource(_device) is { } point)
+            AddTrend(1, point.Id, trendCapacity);
     }
 
     public Action<BacnetAddress, SubscribeCovRequest>? Subscribe { get; set; }
