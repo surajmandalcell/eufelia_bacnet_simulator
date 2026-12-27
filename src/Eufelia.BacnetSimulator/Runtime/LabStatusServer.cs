@@ -124,8 +124,9 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
                 if (await ServeAsync(stream, buffer, token))
                 {
                     if (TryStream(client, token)) { client = null; continue; }
+                    using var reply = CancellationTokenSource.CreateLinkedTokenSource(token);
                     await WriteResponseAsync(stream,
-                        ("503 Service Unavailable", """{"error":"Too many telemetry streams"}"""u8.ToArray()), token);
+                        ("503 Service Unavailable", """{"error":"Too many telemetry streams"}"""u8.ToArray()), reply);
                 }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
@@ -154,12 +155,13 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(4));
         var request = await ReadRequestAsync(stream, bytes, deadline.Token);
+        if (request is { Method: "GET", Path: "/api/telemetry/stream" }) return true;
+        using var reply = CancellationTokenSource.CreateLinkedTokenSource(token);
         if (request == null)
         {
-            await WriteResponseAsync(stream, BadRequest, token);
+            await WriteResponseAsync(stream, BadRequest, reply);
             return false;
         }
-        if (request is { Method: "GET", Path: "/api/telemetry/stream" }) return true;
         var large = request switch
         {
             { Method: "POST", Path: "/api/templates/load" or "/api/templates/validate" } => true,
@@ -168,9 +170,10 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
         };
         if (large && Interlocked.CompareExchange(ref _largeRequest, 1, 0) != 0)
         {
-            await WriteResponseAsync(stream, Busy, token);
+            await WriteResponseAsync(stream, Busy, reply);
             return false;
         }
+        Memory<byte> lastByte;
         try
         {
             (string Status, ReadOnlyMemory<byte> Data) response;
@@ -181,14 +184,20 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
             {
                 response = ("408 Request Timeout", """{"error":"Request timed out."}"""u8.ToArray());
             }
-            await WriteResponseAsync(stream, response, token);
-            return false;
+            // Keep the slot through the bounded body write. Copy the last byte into the
+            // reader's scratch buffer so the client can finish only after we free the slot.
+            lastByte = large && !response.Data.IsEmpty ? bytes.AsMemory(0, 1) : default;
+            await WriteResponseAsync(stream, response, reply, lastByte);
+            response = default;
         }
         finally { if (large) Volatile.Write(ref _largeRequest, 0); }
+
+        if (!lastByte.IsEmpty) await stream.WriteAsync(lastByte, reply.Token);
+        return false;
     }
 
     private static async Task WriteResponseAsync(Stream stream, (string Status, ReadOnlyMemory<byte> Data) response,
-        CancellationToken token)
+        CancellationTokenSource reply, Memory<byte> lastByte = default)
     {
         var (status, data) = response;
         var type = data.Equals(LabPanel.Html.AsMemory()) ? "text/html" : "application/json";
@@ -198,7 +207,11 @@ internal sealed class LabStatusServer(NetworkMonitor network, BacnetUdpTransport
             "X-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; " +
             "script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n");
         // A committed load gets a full write interval even if compilation used the entire read interval.
-        using var reply = CancellationTokenSource.CreateLinkedTokenSource(token);
+        if (!lastByte.IsEmpty)
+        {
+            lastByte.Span[0] = data.Span[^1];
+            data = data[..^1];
+        }
         reply.CancelAfter(TimeSpan.FromSeconds(4));
         await stream.WriteAsync(headers, reply.Token);
         await stream.WriteAsync(data, reply.Token);
