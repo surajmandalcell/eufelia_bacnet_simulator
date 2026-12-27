@@ -106,6 +106,27 @@ public sealed class LoadOutcomeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_site_too_large_to_display_still_serves_the_panel_and_preset_catalog()
+    {
+        var large = _field.Site.Template with { Description = new string('é', (8 << 20) / 6 + 1) };
+        _field.Load(new(large, new(), true));
+        using var snapshot = new Exchange("/api/snapshot");
+        await Serve(snapshot);
+        Assert.StartsWith("HTTP/1.1 503 ", snapshot.Response);
+        Assert.DoesNotContain("Retry-After:", snapshot.Response);
+        using var panel = new Exchange("/");
+        await Serve(panel);
+        Assert.StartsWith("HTTP/1.1 200 ", panel.Response);
+        Assert.InRange(LabPanel.Html.Length, 1, 128 * 1024);
+        using var catalog = new Exchange("/api/templates");
+        await Serve(catalog);
+        var active = catalog.Json.GetProperty("active");
+        Assert.Equal("original", active.GetProperty("id").GetString());
+        Assert.False(active.TryGetProperty("description", out _));
+        Assert.Equal(Presets.Ids, catalog.Json.GetProperty("presets").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+    }
+
+    [Fact]
     public async Task A_disconnected_reply_can_be_identified_even_after_a_same_preset_reload()
     {
         using var exchange = new Exchange(Load, Preset) { Disconnect = true };
