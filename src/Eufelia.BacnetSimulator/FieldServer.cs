@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Net;
 using System.Diagnostics;
 using System.Net.Sockets;
@@ -15,6 +16,7 @@ internal sealed class FieldServer
 {
     private const int HistoryLength = 20;
     private const int MaxPendingNotifications = 128;
+    private const int MaxDelayed = 128;
     private readonly BacnetUdpTransport _transport;
     private readonly CancellationToken _stop;
     private readonly LabBbmdNode? _bbmd;
@@ -26,7 +28,12 @@ internal sealed class FieldServer
     private readonly Dictionary<Controller, Traffic> _traffic = [];
     private readonly Dictionary<BacnetObject, Queue<double>> _history = [];
     private volatile LanAddress? _lan;
-    private int _delayed;
+    private sealed record Delayed(uint Revision, long Started, TimeSpan Delay, Func<bool> SendNext);
+    private readonly Queue<Delayed> _delayed = new();
+    private readonly Queue<long> _delayedAttempts = new();
+    private ITimer? _delayTimer;
+    internal TimeProvider DelayClock { get; init; } = TimeProvider.System;
+    internal long DelayedRequestsRejected { get; private set; }
     private byte _invoke;
     private uint _revision;
     /// <summary>The fault of the whole site. A single controller can differ, see <see cref="Controller.Fault"/>.</summary>
@@ -280,20 +287,25 @@ internal sealed class FieldServer
 
         lock (_gate)
         {
+            BitArray? slow = null;
+            int last = -1;
             if (!unconfirmed || dest is not (null or Npdu.GlobalBroadcast) && frame.DestinationMac.Length == 1)
             {
                 if (Site.Routes.TryGetValue((dest, dest == null ? (byte)0 : frame.DestinationMac[0]), out var target))
                     Dispatch(target, _services[target]);
                 return;
             }
-            foreach (var (node, services) in _services)
+            for (int i = 0; i < Controllers.Length; i++)
             {
+                var node = Controllers[i];
                 if (dest is not (null or Npdu.GlobalBroadcast) &&
                     (node.Network != dest || frame.DestinationMac.Length != 0 &&
                      !frame.DestinationMac.AsSpan().SequenceEqual([node.Mac]))) continue;
-                Dispatch(node, services);
+                Dispatch(node, _services[node], i);
             }
-            void Dispatch(Controller node, ServiceDispatcher services)
+            if (slow != null) DelayDiscovery(peer, [.. frame.Payload], slow, last);
+
+            void Dispatch(Controller node, ServiceDispatcher services, int index = -1)
             {
                 Interlocked.Increment(ref _traffic[node].Rx);
                 // Only replies to a confirmed notification retire a COV transaction.
@@ -309,6 +321,14 @@ internal sealed class FieldServer
                     return;
                 }
                 if (services.Handle(frame.Payload, peer) is not { } reply) return;
+                if (index >= 0 && frame.Payload is [0x10, (byte)UnconfirmedService.WhoIs or (byte)UnconfirmedService.WhoHas, ..]
+                    && FaultScenarios.ReplyDelay(node.Fault) > TimeSpan.Zero)
+                {
+                    slow ??= new(Controllers.Length);
+                    slow[index] = true;
+                    last = index;
+                    return;
+                }
                 Send(node, peer, reply);
                 if (reply.Type == PduType.SimpleAck) Notify();
             }
@@ -317,6 +337,35 @@ internal sealed class FieldServer
 
     private void Send(Controller node, BacnetAddress peer, Apdu pdu)
     {
+        var fault = node.Fault;
+        var delay = FaultScenarios.ReplyDelay(fault);
+        if (delay == TimeSpan.Zero) SendNow(node, peer, pdu, fault);
+        else Delay(delay, () =>
+        {
+            SendNow(node, peer, pdu, fault);
+            return false;
+        });
+    }
+
+    // A single discovery can address thousands of slow controllers. Keep only
+    // the validated request and a bit per matching controller. Only read-only
+    // Who-Is and Who-Has replies may be regenerated as capacity becomes free.
+    private void DelayDiscovery(BacnetAddress peer, byte[] request, BitArray matches, int last)
+    {
+        var fault = Controllers[last].Fault;
+        int index = 0;
+        Delay(FaultScenarios.ReplyDelay(fault), () =>
+        {
+            while (!matches[index]) index++;
+            var node = Controllers[index++];
+            if (_services[node].Handle(request, peer) is { } reply)
+                SendNow(node, peer, reply, fault);
+            return index <= last;
+        });
+    }
+
+    private void SendNow(Controller node, BacnetAddress peer, Apdu pdu, string fault)
+    {
         var npdu = new Npdu
         {
             SourceNetwork = node.Network, SourceMac = node.Network == null ? [] : [node.Mac],
@@ -324,14 +373,6 @@ internal sealed class FieldServer
             ExpectingReply = pdu.Type == PduType.ConfirmedRequest, Payload = pdu.Encode()
         };
         var data = new Bvlc(BvlcFunction.OriginalUnicastNpdu, npdu.Encode()).Encode();
-        var fault = node.Fault;
-        if (FaultScenarios.ReplyDelay(fault) > TimeSpan.Zero)
-        {
-            // Bound outstanding timers without blocking controller scans or the UDP receive loop.
-            if (Interlocked.Increment(ref _delayed) <= 128) _ = SendDelayedAsync(node, fault, peer.EndPoint, data);
-            else Interlocked.Decrement(ref _delayed);
-            return;
-        }
         try
         {
             _transport.SendRaw(FaultScenarios.PrepareReply(fault, peer.EndPoint.Address, data), peer.EndPoint);
@@ -340,21 +381,56 @@ internal sealed class FieldServer
         catch (SocketException) { /* A lost peer must not interrupt the next controller scan. */ }
     }
 
-    private async Task SendDelayedAsync(Controller node, string fault, IPEndPoint peer, byte[] data)
+    private void Delay(TimeSpan delay, Func<bool> sendNext)
     {
-        try
+        if (_stop.IsCancellationRequested) return;
+        if (_delayed.TryPeek(out var head) && head.Revision != _revision) _delayed.Clear();
+        if (_delayed.Count >= MaxDelayed)
         {
-            var reply = await FaultScenarios.PrepareReplyAsync(fault, peer.Address, data, _stop);
-            lock (_gate)
-            {
-                if (!_traffic.TryGetValue(node, out var traffic)) return;
-                _transport.SendRaw(reply, peer);
-                Interlocked.Increment(ref traffic.Tx);
-            }
+            if (++DelayedRequestsRejected == 1)
+                Console.Error.WriteLine($"Delayed request dropped. The site has {MaxDelayed} pending requests.");
+            return;
         }
-        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        catch (SocketException) { /* The peer or adapter disappeared during the delay. */ }
-        finally { Interlocked.Decrement(ref _delayed); }
+        _delayed.Enqueue(new(_revision, DelayClock.GetTimestamp(), delay, sendNext));
+        _delayTimer ??= DelayClock.CreateTimer(_ => DrainDelayed(), null, delay, Timeout.InfiniteTimeSpan);
+    }
+
+    // A ready request gets one turn at a time.
+    // The last 128 attempts enforce the original site-wide rate even when
+    // several large discoveries overlap or a destination repeatedly fails.
+    private void DrainDelayed()
+    {
+        lock (_gate)
+        {
+            int waiting = 0;
+            var earliest = TimeSpan.MaxValue;
+            while (_delayed.TryPeek(out var next) && next.Revision == _revision && !_stop.IsCancellationRequested)
+            {
+                long start = next.Started;
+                if (_delayedAttempts.Count == MaxDelayed) start = Math.Max(start, _delayedAttempts.Peek());
+                var wait = next.Delay - DelayClock.GetElapsedTime(start);
+                if (wait > TimeSpan.Zero)
+                {
+                    // A later request may still be waiting for its initial delay
+                    // while an earlier discovery has more replies ready.
+                    _delayed.Enqueue(_delayed.Dequeue());
+                    if (wait < earliest) earliest = wait;
+                    if (++waiting < _delayed.Count) continue;
+                    var due = TimeSpan.FromMilliseconds(Math.Ceiling(earliest.TotalMilliseconds));
+                    _delayTimer!.Change(due, Timeout.InfiniteTimeSpan);
+                    return;
+                }
+                waiting = 0;
+                earliest = TimeSpan.MaxValue;
+                if (_delayedAttempts.Count == MaxDelayed) _delayedAttempts.Dequeue();
+                _delayedAttempts.Enqueue(DelayClock.GetTimestamp());
+                _delayed.Dequeue();
+                if (next.SendNext()) _delayed.Enqueue(next);
+            }
+            _delayed.Clear();
+            _delayTimer?.Dispose();
+            _delayTimer = null;
+        }
     }
 
     private void Transmit(Transaction key, Pending p)
@@ -402,7 +478,7 @@ internal sealed class FieldServer
     private void Notify()
     {
         var now = Environment.TickCount64;
-        // Visit each subscription once. A confirmed sender goes behind all
+        // Visit each subscription once. A sender using a shared slot goes behind all
         // waiters, even if its value changes again before the next free slot.
         var next = _subscriptions.First;
         for (int left = _subscriptions.Count; left > 0 && next != null; left--)
@@ -412,6 +488,8 @@ internal sealed class FieldServer
             var s = item.Value;
             if (s.Expires <= now) { Remove(item); continue; }
             if (!_services[s.Node].CanInitiate || s.Waiting != null) continue;
+            bool delayed = FaultScenarios.ReplyDelay(s.Node.Fault) > TimeSpan.Zero;
+            if (delayed && _delayed.Count == MaxDelayed) continue;
             if (s.Request.Confirmed == true && _pending.Count >= MaxPendingNotifications) continue;
             var value = s.Point.PresentValue;
             var status = s.Point.StatusFlags();
@@ -421,13 +499,16 @@ internal sealed class FieldServer
             var remaining = s.Expires == long.MaxValue ? 0 : (uint)((s.Expires - now + 999) / 1000);
             var body = new CovNotification(s.Request.ProcessId, s.Node.Device.Instance, s.Point.Id, remaining,
                 [(PropertyId.PresentValue, s.Node.Read(s.Point.Id, PropertyId.PresentValue, null)), (PropertyId.StatusFlags, [status])]).Encode();
+            if (delayed || s.Request.Confirmed == true)
+            {
+                _subscriptions.Remove(item);
+                _subscriptions.AddLast(item);
+            }
             if (s.Request.Confirmed == true)
             {
                 Transaction id;
                 do { id = new(s.Node, s.Peer, ++_invoke); } while (_pending.ContainsKey(id));
                 s.Waiting = id;
-                _subscriptions.Remove(item);
-                _subscriptions.AddLast(item);
                 var apdu = Apdu.Confirmed(id.Invoke, ConfirmedService.ConfirmedCovNotification, body);
                 Transmit(id, _pending[id] = new(apdu, s));
             }
