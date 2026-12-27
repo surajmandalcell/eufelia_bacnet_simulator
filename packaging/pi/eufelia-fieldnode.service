@@ -1,0 +1,28 @@
+[Unit]
+Description=Eufelia simulated BACnet/IP training controllers
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=eufelia_fieldnode
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/run/eufelia_fieldnode
+Environment=DOTNET_EnableDiagnostics=0
+Environment=DOTNET_GCHeapHardLimit=0x6000000
+Environment=DOTNET_GCConserveMemory=9
+ExecStart=/usr/local/bin/eufelia-fieldnode --profile all --bind 0.0.0.0 --port 47808 --status-http 8425
+Restart=always
+RestartSec=3
+MemoryAccounting=yes
+MemoryMax=140M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

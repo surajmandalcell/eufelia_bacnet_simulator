@@ -1,0 +1,54 @@
+# Eufelia BACnet Simulator
+
+> MIT. .NET 10. Simulated BACnet/IP devices, virtual MS/TP router, real IPv4 UDP.
+> Use loopback or an isolated LAN. No web authentication. No physical RS-485.
+
+## Run from the repository root
+
+    dotnet build -c Release
+    dotnet test -c Release
+    dotnet run --project src/Eufelia.BacnetSimulator -c Release -- --bind 127.0.0.1 --start 2026-07-15T14:00 --speed 0
+
+Wait for GET http://127.0.0.1:8425/api/status HTTP 200. Use UDP 127.0.0.1:47808
+for discovery from a separate source port. Send a global Who-Is for routed devices.
+Resume with POST /api/clock {"speedMultiplier":1,"paused":false}. Stop with Ctrl+C.
+
+## Flags
+
+- -h, --help. Defaults: --bind 0.0.0.0 --port 47808 --status-http 8425.
+- --port 0 assigns a UDP port. --status-http 0 disables HTTP. --bbmd enables foreign registration.
+- --allowed-host NAME repeats for writes. FIELDNODE_ALLOWED_HOSTS accepts comma-separated names.
+- --template lab-10-vendors | office-3floor-50 | campus-250 | scale:50..4096 | site.json
+- --profile KEY selects a lab profile. --device-id BASE and --name NAME override numbering and naming.
+- --start ISO-8601, --speed 0|1|10|60|300, --small-apdu 50..1476, --max-master 1..127
+- --fault KEY or repeated --fault ID:KEY. Example: --fault 5101:stuck-damper
+- --storm sends 24 Who-Is packets to loopback. --storm-target IPv4[:PORT] selects one local subnet host.
+
+## Default instances and profiles
+
+- Network 3000, MAC 1..7 in order: 7001 siemens-pxc36, 5101 jci-fec2611, 2401 alc-zn551,
+  3641 distech-ecy303, 1701 honeywell-spyder, 4231 belimo-ev100, 1001 schneider-mpv.
+- Router 8001 delta-ebmgr. Network 3001 MAC 11 = 8002, MAC 12 = 8003.
+
+## Fault IDs
+
+stuck-damper, sensor-drift, fighting-coils, override-locked, out-of-service-frozen,
+low-delta-t, malformed-reply (loopback only), slow-controller (800 ms), none (clear).
+
+## HTTP API
+
+Use application/json. Paths are relative to http://127.0.0.1:8425.
+
+- GET /api/status = /api/health. GET /api/devices = /api/controllers (controllers array).
+- GET /api/snapshot for points, priorities, clock and recent traffic.
+- GET /api/telemetry for host metrics. GET /api/telemetry/stream for SSE at 1 Hz.
+- GET /api/templates and /api/templates/current list presets and export active JSON.
+- POST /api/templates/validate with raw site JSON. Check valid even on HTTP 200.
+- POST /api/templates/load {"presetId":"lab-10-vendors"} or pass a string in templateJson.
+- POST /api/write {"deviceId":1001,"pointName":"EffTempSp","value":19.5,"priority":8} (null releases).
+- POST /api/out-of-service {"deviceId":5101,"pointName":"ZN-T","outOfService":true}
+- PUT /api/devices/{id}/points/{name}/behavior with a behavior object. URL-encode the name.
+- POST /api/fault {"deviceId":5101,"fault":"stuck-damper"} (omit deviceId for all).
+- POST /api/clock {"paused":true}. POST /api/broadcast-iam to announce devices.
+
+[Examples](README.md) | [Service and object support](CONFORMANCE.md)
