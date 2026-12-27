@@ -73,6 +73,23 @@ public sealed class FieldNodeMemoryTests
     }
 
     [Fact]
+    public async Task A_snapshot_releases_the_slot_before_the_client_can_read_the_complete_body()
+    {
+        using var fixture = new ServerFixture();
+        var server = fixture.Server;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var next = new RequestStream("GET", Snapshot);
+        using var first = new RequestStream("GET", Snapshot,
+            onResponseComplete: () => Serve(server, next, timeout.Token));
+
+        Assert.False(await Serve(server, first, timeout.Token));
+        Assert.StartsWith("HTTP/1.1 200 OK\r\n", first.Headers);
+        Assert.StartsWith("HTTP/1.1 200 OK\r\n", next.Headers);
+        using var snapshot = JsonDocument.Parse(next.Body);
+        Assert.Equal(10, snapshot.RootElement.GetProperty("controllers").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Pi_rejects_excess_body_bytes_and_complexity_without_changing_the_site()
     {
         using var fixture = new ServerFixture();
@@ -292,7 +309,7 @@ public sealed class FieldNodeMemoryTests
     }
 
     private sealed class RequestStream(string method, string path, string? body = null, int? length = null,
-        bool stallRead = false, bool stallWrite = false) : Stream
+        bool stallRead = false, bool stallWrite = false, Func<Task>? onResponseComplete = null) : Stream
     {
         private readonly MemoryStream _input = CreateInput(method, path, body ?? "", length);
         private readonly MemoryStream _output = new();
@@ -333,6 +350,10 @@ public sealed class FieldNodeMemoryTests
                 await UnblockWrite.Task.WaitAsync(cancellationToken);
             }
             await _output.WriteAsync(buffer, cancellationToken);
+            // The client can issue its next request before this write returns to the server.
+            if (onResponseComplete != null && HeaderEnd >= 0 &&
+                Headers.Contains($"\r\nContent-Length: {Body.Length}\r\n", StringComparison.Ordinal))
+                await onResponseComplete();
         }
 
         public override bool CanRead => true;
