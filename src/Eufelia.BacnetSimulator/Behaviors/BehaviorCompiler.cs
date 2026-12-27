@@ -27,13 +27,19 @@ internal sealed class BehaviorContext(string device, Dictionary<string, Sample> 
     }
 }
 
-internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject point)
+internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject point, int nodeLimit)
 {
     public string? Phase { get; private set; }
+    public int NodeCount { get; private set; }
 
-    public Func<double> Compile(BehaviorSpec spec, Action? chargeNode = null)
+    private void ChargeNode()
     {
-        chargeNode?.Invoke();
+        if (++NodeCount > nodeLimit) throw new TemplateLimitException();
+    }
+
+    public Func<double> Compile(BehaviorSpec spec)
+    {
+        ChargeNode();
         static double Need(double? value, string key) =>
             value is double v && double.IsFinite(v) ? v : throw new ArgumentException($"provide finite {key}");
         static double Positive(double? value, string key) =>
@@ -111,7 +117,7 @@ internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject poi
                     return double.Lerp(room, equilibrium, 1 - Math.Exp(-context.Dt * (.12 + flow) / mass));
                 };
             case "expression":
-                return new Formula(spec.Formula ?? spec.Expression ?? "", context, chargeNode).Compile();
+                return new Formula(spec.Formula ?? spec.Expression ?? "", context, ChargeNode).Compile();
             case "schedule":
                 if (spec.Rules is not { Length: > 0 and <= 128 } || spec.Fallback == null)
                     throw new ArgumentException("provide 1–128 rules and fallback");
@@ -125,11 +131,11 @@ internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject poi
                         var to = rule.To == "24:00" ? 1440 : Minutes(rule.To);
                         if (from == to) throw new ArgumentException("empty time window");
                         var mask = rule.Days.Aggregate(0, (bits, day) => bits | 1 << (day % 7));
-                        return (rule.Name, mask, from, to, run: Compile(rule.Behavior, chargeNode));
+                        return (rule.Name, mask, from, to, run: Compile(rule.Behavior));
                     }
                     catch (ArgumentException e) { throw new ArgumentException($"rules[{index}]: {e.Message}"); }
                 }).ToArray();
-                var fallback = Compile(spec.Fallback, chargeNode);
+                var fallback = Compile(spec.Fallback);
                 return () =>
                 {
                     var minute = context.Now.Hour * 60 + context.Now.Minute;
