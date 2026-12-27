@@ -88,11 +88,11 @@ internal static class LabPanelJs
         let group=GROUPS.includes(keep('group'))?keep('group'):'All', query='', view='grid', sort={by:keep('sort')||'id',down:keep('down')==='true'};
         const facts=new Map(), trends=new Map(), rates=[];
 
-        async function request(path,body,method=body===undefined?'GET':'POST',wait=5000){
-          const r=await fetch('/api/'+path,{method,signal:AbortSignal.timeout(wait),...(body!==undefined&&{headers:{'Content-Type':'application/json'},body:typeof body==='string'?body:JSON.stringify(body)})});
+        async function request(path,body,method=body===undefined?'GET':'POST',wait=5000,headers){
+          const r=await fetch('/api/'+path,{method,signal:AbortSignal.timeout(wait),...(body!==undefined&&{headers:{'Content-Type':'application/json',...headers},body:typeof body==='string'?body:JSON.stringify(body)})});
           if(!r.ok){
             const reply=await r.json().catch(()=>({})), list=reply.errors?.length?reply.errors.map(String):[reply.error||'HTTP '+r.status];
-            throw Object.assign(Error(list.join(' ')),{status:r.status,list,retryAfter:r.headers.get('Retry-After')});
+            throw Object.assign(Error(list.join(' ')),{status:r.status,list,code:reply.code,retryAfter:r.headers.get('Retry-After')});
           }
           return r;
         }
@@ -296,7 +296,7 @@ internal static class LabPanelJs
           for(const b of $('views').children)b.setAttribute('aria-pressed',b.value===view);
           for(const id of ['grid','table','tree'])$(id).hidden=id!==view||!list.length;
           $('none').hidden=!!list.length;
-          if(!list.length)put($('nonetext'),!online?'No answer from the simulator. This page tries again every two seconds.':!devices.length?'This template has no controllers.':group==='Faulted'&&!query?'No controller has a fault. Start one in Fault Lab.':'No controller matches this search and group.');
+          if(!list.length)put($('nonetext'),oversized?'The snapshot is too large. Choose a smaller preset from the template menu.':!online?'No answer from the simulator. This page tries again every two seconds.':!devices.length?'This template has no controllers.':group==='Faulted'&&!query?'No controller has a fault. Start one in Fault Lab.':'No controller matches this search and group.');
           $('reset').hidden=group==='All'&&!query;
           if(view==='grid')showGrid(list);
           if(view==='table'){
@@ -666,26 +666,30 @@ internal static class LabPanelJs
         $('clear').onclick=()=>setFault('none',null);
 
         const time=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:1});
+        const waitingForWire=$('wireempty').textContent;
         function showWire(packets){
-          if(!packets){put($('wireempty'),'This simulator version counts packets but does not list them. The RX and TX totals are in the top bar.'); return}
-          if(!packets.length){
+          if(!packets?.length){
             $('packets').replaceChildren(); $('wire').hidden=true; $('wireempty').hidden=false;
-            if(lastSeq!=null)put($('wireempty'),'No packets in the last minute.');
+            if(oversized)put($('wireempty'),'The snapshot is too large to list packets.');
+            else if(!packets)put($('wireempty'),'This simulator version counts packets but does not list them. The RX and TX totals are in the top bar.');
+            else put($('wireempty'),lastSeq==null?waitingForWire:'No packets in the last minute.');
             return;
           }
-          // A restarted host counts from the start again.
-          const newest=Math.max(0,...packets.map(p=>p.seq)); if(lastSeq!=null&&newest<lastSeq){lastSeq=null; $('packets').replaceChildren()}
-          const fresh=packets.filter(p=>lastSeq==null||p.seq>lastSeq).sort((a,b)=>b.seq-a.seq);
-          if(!fresh.length)return;
-          const live=lastSeq!=null; lastSeq=newest; $('wire').hidden=false; $('wireempty').hidden=true;
-          const rows=fresh.slice(0,200).map(p=>{
+          // The server expires rows even when no new packet arrives. A restart can reuse a sequence number.
+          const body=$('packets'), fresh=new Map(packets.slice(0,200).map(p=>[p.seq,p]));
+          for(const row of [...body.rows]){
+            if(fresh.has(row.seq)&&fresh.get(row.seq).utc===row.utc)fresh.delete(row.seq); else row.remove();
+          }
+          const box=$('wire'), before=box.scrollHeight, reading=box.scrollTop>4;
+          const live=lastSeq!=null&&packets[0].seq>lastSeq; lastSeq=packets[0].seq; box.hidden=false; $('wireempty').hidden=true;
+          const rows=[...fresh.values()].sort((a,b)=>b.seq-a.seq).map(p=>{
             const dir=String(p.dir).toUpperCase(), when=new Date(p.utc), sum=make('td','sum',p.summary||''); sum.title=p.summary||'';
             const row=make('tr','',make('td','',isNaN(when)?'--':time.format(when)),make('td',dir==='TX'?'tx':'rx',dir),make('td','',p.remoteIp+':'+p.remotePort),
               make('td','',p.deviceId?'#'+p.deviceId:'all'),make('td','',p.service||'--'),sum,make('td','',String(p.bytes)));
+            row.seq=p.seq; row.utc=p.utc;
             if(live)flash(row,[{background:'#DFE9F9'},{}],{duration:900}); return row;
           });
-          const box=$('wire'), before=box.scrollHeight, reading=box.scrollTop>4;
-          $('packets').prepend(...rows); while($('packets').rows.length>200)$('packets').lastChild.remove();
+          body.prepend(...rows);
           if(reading)box.scrollTop+=Math.max(0,box.scrollHeight-before);
           edges(box);
         }
@@ -693,17 +697,17 @@ internal static class LabPanelJs
         // Templates. The menu in the top bar and the cards in the studio load the same presets.
         const NEEDS_TEMPLATES='This simulator version has no templates. It always runs the built-in lab.';
         const json=$('json'), labelOf=p=>p.name.includes(p.deviceCount)?p.name:p.name+' ('+p.deviceCount+')';
-        let source='', loadedId=null, armed=null, listed=false, templateBusy=false;
+        let source='', loadedId=null, armed=null, listed=false, templateBusy=false, pendingLoad=null, oversized=false, readRun=0;
         const dirty=()=>json.value!==source;
         const templateOf=()=>template||{id:'built-in',name:'Built-in lab',deviceCount:devices.length};
         function buildTemplates(){
-          const now=templateOf(), off=!template||templateBusy;
-          put($('templatename'),(template?.custom?template.name:now.id==='built-in'?now.name:now.id)+' ('+now.deviceCount+')'); $('template').title=template?template.name+(template.description?'. '+template.description:''):NEEDS_TEMPLATES;
+          const now=templateOf(), off=!template||templateBusy, presetsOff=templateBusy||!template&&!oversized;
+          put($('templatename'),oversized&&!template?'Choose a preset':(template?.custom?template.name:now.id==='built-in'?now.name:now.id)+' ('+now.deviceCount+')'); $('template').title=template?template.name+(template.description?'. '+template.description:''):oversized?'Choose a smaller preset':NEEDS_TEMPLATES;
           const item=(text,checked,click,disabled)=>{const b=button('',text,()=>{menu(false,true); click()}); b.setAttribute('role','menuitemradio'); b.setAttribute('aria-checked',checked); b.disabled=disabled; b.title=disabled?NEEDS_TEMPLATES:''; return b};
-          const own=!!template?.custom, sig=JSON.stringify([presets,now.id,own,off]); if(sig===buildTemplates.sig)return; buildTemplates.sig=sig;
-          $('templates').replaceChildren(...presets.map(p=>item(p.id+' ('+p.deviceCount+')',!own&&p.id===now.id,()=>loadPreset(p),off)),item('Custom JSON...',own,()=>{show('studio'); json.focus()},false));
+          const own=!!template?.custom, sig=JSON.stringify([presets,now.id,own,off,presetsOff]); if(sig===buildTemplates.sig)return; buildTemplates.sig=sig;
+          $('templates').replaceChildren(...presets.map(p=>item(p.id+' ('+p.deviceCount+')',!own&&p.id===now.id,()=>loadPreset(p),presetsOff)),item('Custom JSON...',own,()=>{show('studio'); json.focus()},false));
           $('presets').replaceChildren(...presets.map(p=>{
-            const active=!own&&p.id===now.id, b=button('btn small',active?'Load again':'Load Preset',()=>loadPreset(p)); b.disabled=off; b.title=template?'':NEEDS_TEMPLATES; b.setAttribute('aria-label',(active?'Load again: ':'Load Preset: ')+p.name);
+            const active=!own&&p.id===now.id, b=button('btn small',active?'Load again':'Load Preset',()=>loadPreset(p)); b.disabled=presetsOff; b.title=template||oversized?'':NEEDS_TEMPLATES; b.setAttribute('aria-label',(active?'Load again: ':'Load Preset: ')+p.name);
             const n=make('article','preset',make('h3','',labelOf(p)),make('p','soft',p.description||''),make('div','bar',make('span','soft',p.pointCount?plural(p.pointCount,'point'):plural(p.deviceCount,'controller')),b)); if(active)n.setAttribute('aria-current','true'); return n;
           }));
           for(const id of ['reload','upload','validate','apply']){$(id).disabled=off; $(id).title=template?'':NEEDS_TEMPLATES}
@@ -729,11 +733,15 @@ internal static class LabPanelJs
             return(m?'Line '+m[1]+', column '+m[2]+': ':'')+e.message.replace(/ in JSON.*| at line.*|JSON\.parse: /g,'');
           }
         }
-        function jsonState(){put($('jsonstate'),!template?'':dirty()?'Changed, not applied':'Matches the simulator')}
+        function jsonState(){put($('jsonstate'),pendingLoad?'Checking load':!template?'':dirty()?'Changed, not applied':!loadedId?'Current JSON not loaded':'Matches the simulator')}
         async function readCurrent(){
+          const run=++readRun, prior=json.value;
           loadedId=template.id+template.deviceCount;
-          try{const text=await(await request('templates/current',undefined,'GET',20000)).text(); json.value=source=text; armed=null; result(''); edges(json)}
-          catch(e){loadedId=null; result('The current template did not load. '+reason(e),'bad')}
+          try{
+            const text=await(await request('templates/current',undefined,'GET',20000)).text();
+            if(run!==readRun||json.value!==prior)return;
+            json.value=source=text; armed=null; result(''); edges(json)
+          }catch(e){if(run!==readRun)return; loadedId=null; result('The current template did not load. '+reason(e),'bad')}
           jsonState();
         }
         async function validate(){
@@ -747,14 +755,43 @@ internal static class LabPanelJs
           finally{setBusy(false)}
         }
         const setBusy=v=>{templateBusy=v; root.classList.toggle('loading',v); buildTemplates()};
+        function loaded(t,{body,prior}){
+          template=t; forget(); facts.clear(); built=armed=null; signature=null;
+          toast(t.name+' runs now with '+plural(t.deviceCount,'controller'));
+          if(body.templateJson!=null){
+            source=body.templateJson; loadedId=t.id+t.deviceCount;
+            result(dirty()?'Applied. New edits are still local.':'Applied to the simulator.','ok');
+          }else{if(json.value===prior)source=prior; loadedId=null; result('')}
+        }
+        function observeSite(t,id){
+          if(pendingLoad&&t){
+            const attempt=pendingLoad; pendingLoad=null;
+            if(id===attempt.id)loaded(t,attempt);
+            else{
+              const message='Could not confirm the load. Active template: '+t.name;
+              result(message,'warn'); toast(message,true);
+            }
+          }
+          showTemplate(t);
+        }
         async function loadSite(body,name){
-          setBusy(true); revision++;
+          const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+          const attempt={id,body,prior:json.value};
+          setBusy(true); revision++; readRun++; pendingLoad=null;
           try{
-            const r=await call('templates/load',body,'POST',60000); template={...r.template,custom:body.templateJson!=null};
-            forget(); armed=null; toast((r.template?.name||name)+' runs now with '+plural(r.template?.deviceCount??0,'controller'));
-            if(body.templateJson!=null){source=body.templateJson; loadedId=template.id+template.deviceCount; result('Applied to the simulator.','ok')} else{source=json.value; loadedId=null}
-          }catch(e){result(name+' was not loaded.','bad',e.list||[reason(e)]); toast(name+' was not loaded. '+reason(e),true)}
-          finally{revision++; setBusy(false); jsonState(); poll()}
+            const r=await call('templates/load',body,'POST',60000,{'X-Load-Id':id});
+            if(!r.template?.id)throw Error();
+            oversized=false;
+            loaded({...r.template,custom:body.templateJson!=null},attempt);
+          }catch(e){
+            if(e.status>=400&&e.status<500||e.status===503&&(e.retryAfter||e.code==='templateResponseTooLarge')){
+              result(name+' was not loaded.','bad',e.list||[reason(e)]); toast(name+' was not loaded. '+reason(e),true)
+            }else{
+              pendingLoad=attempt; loadedId=armed=null; oversized=false;
+              const message='Load unconfirmed. Checking the active template.';
+              result(message,'warn'); toast(message,true);
+            }
+          }finally{revision++; setBusy(false); jsonState(); poll()}
         }
         function loadPreset(p){
           if(dirty()&&armed!==p.id){armed=p.id; show('studio'); result('Your JSON changes are not applied. Load '+p.name+' again to discard them, or download them first.','warn'); return}
@@ -791,7 +828,7 @@ internal static class LabPanelJs
         function showTemplate(t){
           template=t?.id?t:null; buildTemplates(); jsonState();
           if(template&&!listed){listed=true; call('templates').then(r=>{if(r.presets?.length){presets=r.presets; buildTemplates()}}).catch(()=>listed=false)}
-          if(template&&tab==='studio'&&!templateBusy&&loadedId!==template.id+template.deviceCount&&!dirty())readCurrent();
+          if(template&&tab==='studio'&&!templateBusy&&!pendingLoad&&!oversized&&loadedId!==template.id+template.deviceCount&&!dirty())readCurrent();
         }
 
         // Drawer. The tabs stay visible, so every tool is one click away while the fleet has the space.
@@ -975,25 +1012,37 @@ internal static class LabPanelJs
         async function poll(){
           clearTimeout(timer);
           if(document.hidden)return;
-          const before=revision, run=lastPoll=performance.now();
+          const before=revision, run=++lastPoll, start=performance.now();
           try{
             const s=await load(); if(run!==lastPoll)return;
             if(!online){forget(); lastSample=-1e4} online=true; health=s.health;
             const current=before===revision;
             if(current&&!busy)fault=on(s.health.activeFault??s.health.fault);
             if(current&&!clockBusy)setClock(s.clock);
-            if(current&&!templateBusy)showTemplate(s.template);
+            oversized=false;
+            if(current&&!templateBusy)observeSite(s.template,s.loadId);
             fits=new Map(s.faults?.map(f=>[f.id,new Set(f.compatibleDevices)]));
             showDevices(s.controllers); showHealth(s.health,s.metrics); showFleet(); showInspector(); showFault(); showWire(s.packets);
           }catch(e){
             if(run!==lastPoll)return;
-            if(!(e.status===503&&e.retryAfter)){
+            if(e.status===503&&!e.retryAfter&&e.message.includes('response size limit')){
+              if(before===revision&&!templateBusy){
+                oversized=true; online=true; showDevices([]); if(isOpen())inspect(false);
+                showFleet(); showWire([]); buildTemplates();
+                const r=await call('templates').catch(()=>null);
+                if(run!==lastPoll)return;
+                if(r?.presets?.length&&before===revision&&!templateBusy){
+                  listed=true; presets=r.presets;
+                  observeSite(r.active||presets.find(p=>p.id===r.activeId)||{id:r.activeId,name:r.activeId,custom:true},r.loadId);
+                }
+              }
+            }else if(!(e.status===503&&e.retryAfter)){
               // Ask for the snapshot again after a restart, because the new host may have it.
               online=legacy=listed=false; lastTraffic=null; root.classList.add('down'); put($('ip'),'Reconnecting'); if(!devices.length)showFleet(); console.warn(e);
             }
           }
           // A large site on a slow link gets a longer pause, so the page never asks faster than it can read.
-          clearTimeout(timer); timer=setTimeout(poll,Math.max(2000,3*(performance.now()-run)));
+          clearTimeout(timer); timer=setTimeout(poll,Math.max(oversized?30000:2000,3*(performance.now()-start)));
         }
         document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastTraffic=null; forget(); lastSample=-1e4; rates.length=0; poll()}});
         buildFaults(); buildTemplates(); setWidth(Number(keep('fieldnode.inspector.width'))||WIDTH[2]); inspect(isOpen()); setHeight(Number(keep('drawer'))||340); show(keep('drawer.open')==='true'&&tabs.some(t=>t.id==='tab-'+last)?last:null); poll(); connect();

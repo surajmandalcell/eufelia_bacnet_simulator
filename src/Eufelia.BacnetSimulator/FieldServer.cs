@@ -96,14 +96,13 @@ internal sealed class FieldServer
         transport.NpduReceived += Receive;
     }
 
-    public void Load(CompiledSite site)
+    public void Load(CompiledSite site, CancellationToken token = default, Action<SimClock>? prepareReply = null)
     {
         lock (_gate)
         {
-            _revision++;
+            token.ThrowIfCancellationRequested();
             foreach (var node in site.Controllers)
             {
-                node.Device.DatabaseRevision = _revision;
                 if (site == Site) continue; // the first load, where the options set the faults
                 node.Fault = Fault;
                 // A controller keeps its own fault when the new site has the same device.
@@ -116,8 +115,18 @@ internal sealed class FieldServer
                     station.Node.Now = Clock.Now;
                     station.Node.Scan(station.Node.Fault);
                 }
+            // The first scan chooses the active schedule name, which is part of the load reply.
+            // Keep the running clock and revision intact if that reply cannot be prepared.
+            var next = new SimClock();
+            next.Apply(new(Clock.SpeedMultiplier, JumpToIso: Clock.Now));
+            site.Scan(next, 0);
+            prepareReply?.Invoke(next);
+            token.ThrowIfCancellationRequested();
+
+            _revision++;
+            foreach (var node in site.Controllers) node.Device.DatabaseRevision = _revision;
             Clock.ResetElapsed();
-            site.Scan(Clock, 0);
+            Clock.ActiveSchedulePhase = next.ActiveSchedulePhase;
             _subscriptions.Clear();
             _pending.Clear();
             _traffic.Clear();
@@ -128,7 +137,7 @@ internal sealed class FieldServer
             _networks = [.. Controllers.Where(n => n.Network != null).Select(n => n.Network!.Value).Distinct()];
             foreach (var node in Controllers)
             {
-                _services[node] = new(node) { Subscribe = (peer, request) => Subscribe(node, peer, request) };
+                _services[node] = new(node, site.TrendCapacity) { Subscribe = (peer, request) => Subscribe(node, peer, request) };
                 _traffic[node] = new();
                 foreach (var point in node.Device.Objects) _history[point] = new(HistoryLength);
             }
@@ -175,11 +184,11 @@ internal sealed class FieldServer
         }
     }
 
-    public void SetBehavior(uint deviceId, string key, BehaviorSpec behavior)
+    public void SetBehavior(uint deviceId, string key, BehaviorSpec behavior, bool constrained = false)
     {
         lock (_gate)
         {
-            Site.Change(deviceId, key, behavior, Clock);
+            Site.Change(deviceId, key, behavior, Clock, constrained);
             Notify();
         }
     }

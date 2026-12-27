@@ -75,15 +75,16 @@ case ${0##*/} in
                 [[ $(cat "$fixture/active") == active ]] || exit 3
                 ;;
             show)
+                if [[ $(cat "$fixture/active") == active ]]; then
+                    pid=$(cat "$fixture/pid")
+                    substate=running
+                    if [[ $pid == 0 ]]; then substate=auto-restart; fi
+                else
+                    pid=0 substate=dead
+                fi
                 case "$*" in
-                    *'MainPID --value'*) echo 222 ;;
-                    *'MainPID -p SubState'*)
-                        if [[ $scenario == crash_loop ]]; then
-                            printf 'MainPID=0\nSubState=auto-restart\n'
-                        else
-                            printf 'MainPID=222\nSubState=running\n'
-                        fi
-                        ;;
+                    *'MainPID --value'*) echo "$pid" ;;
+                    *'MainPID -p SubState'*) printf 'MainPID=%s\nSubState=%s\n' "$pid" "$substate" ;;
                     *) echo 'ActiveState=active' ;;
                 esac
                 ;;
@@ -106,17 +107,29 @@ case ${0##*/} in
                         unit=$(cat "$fixture/units/eufelia-fieldnode.service")
                         if [[ $binary == 'new executable' && $unit == 'new unit' ]]; then
                             echo 'new pair' >> "$fixture/starts"
-                            if [[ $scenario == restart_failure || $scenario == fresh_failure ]]; then
-                                echo 'Simulated restart failure.' >&2
-                                exit 1
+                            case $scenario in
+                                restart_failure|rollback_*|inactive_previous|fresh_failure)
+                                    echo 'Simulated restart failure.' >&2
+                                    exit 1
+                                    ;;
+                            esac
+                            pid=222
+                            if [[ $scenario == crash_loop ]]; then
+                                touch "$fixture/start_limit"
+                                pid=0
                             fi
-                            if [[ $scenario == crash_loop ]]; then touch "$fixture/start_limit"; fi
                         elif [[ $binary == 'old executable' && $unit == 'old unit' ]]; then
                             echo 'old pair' >> "$fixture/starts"
+                            if [[ $scenario == rollback_start_failure ]]; then
+                                echo 'Simulated rollback start failure.' >&2
+                                exit 1
+                            fi
+                            pid=444
                         else
                             echo 'mixed pair' >> "$fixture/starts"
                             exit 1
                         fi
+                        echo "$pid" > "$fixture/pid"
                         echo active > "$fixture/active"
                         ;;
                 esac
@@ -127,27 +140,44 @@ case ${0##*/} in
     sleep)
         [[ $1 == 1 ]]
         echo . >> "$fixture/waits"
+        if [[ $scenario == rollback_pid_change ]]; then echo 555 > "$fixture/pid"; fi
         ;;
     ip)
         [[ $* == '-4 -o address show up scope global' ]]
         waits=$(wc -l < "$fixture/waits")
-        if [[ $scenario != address_timeout ]] && ((waits >= 16)); then
+        if [[ $scenario == rollback_* ]] || { [[ $scenario != address_timeout ]] && ((waits >= 16)); }; then
             echo '2: wlan0 inet 192.0.2.15/24 scope global wlan0'
         fi
         ;;
     ss)
+        [[ $* == '-Hulnp sport = :47808' || $* == '-Hltnp sport = :8425' ]]
         waits=$(wc -l < "$fixture/waits")
-        pid=222
-        case $scenario in
-            address_timeout) exit 0 ;;
-            delayed_start)
-                if ((waits < 16)); then exit 0; fi
-                if ((waits < 18)) && [[ $* == *8425* ]]; then pid=333; fi
-                ;;
-            listener_timeout)
-                if [[ $* == *8425* ]]; then pid=333; fi
-                ;;
-        esac
+        pid=$(cat "$fixture/pid")
+        if [[ $pid == 222 ]]; then
+            case $scenario in
+                address_timeout) exit 0 ;;
+                delayed_start)
+                    if ((waits < 16)); then exit 0; fi
+                    if ((waits < 18)) && [[ $* == *8425* ]]; then pid=333; fi
+                    ;;
+                listener_timeout)
+                    if [[ $* == *8425* ]]; then pid=333; fi
+                    ;;
+            esac
+        else
+            case $scenario in
+                rollback_delayed)
+                    if ((waits == 0)); then exit 0; fi
+                    if ((waits < 3)) && [[ $* == *8425* ]]; then pid=333; fi
+                    ;;
+                rollback_listener_timeout)
+                    if [[ $* == *8425* ]]; then pid=333; fi
+                    ;;
+                rollback_pid_change)
+                    if ((waits == 0)); then exit 0; fi
+                    ;;
+            esac
+        fi
         echo "users:((\"eufelia-fieldnode\",pid=$pid,fd=7))"
         ;;
     journalctl) echo 'Simulated service log.' ;;
@@ -178,6 +208,7 @@ run_case() {
         echo disabled > "$fixture/enabled"
     fi
     if [[ $scenario == enable_failure ]]; then echo disabled > "$fixture/enabled"; fi
+    if [[ $scenario == inactive_previous ]]; then echo inactive > "$fixture/active"; fi
 
     env PATH="$scratch/stubs:$PATH" fixture="$fixture" scenario="$scenario" \
         bash "$fixture/source/packaging/pi/deploy_fieldnode.sh" fixture@deployment.invalid \
@@ -201,6 +232,25 @@ run_case() {
         restart_failure)
             grep -Fq 'Simulated restart failure.' "$fixture/output"
             [[ $(cat "$fixture/starts") == $'new pair\nold pair' ]]
+            [[ ! -s $fixture/waits ]]
+            ;;
+        rollback_delayed)
+            [[ $(wc -l < "$fixture/waits") == 3 ]]
+            ;;
+        rollback_listener_timeout)
+            grep -Fq 'did not open UDP 47808 and TCP 8425' "$fixture/output"
+            [[ $(wc -l < "$fixture/waits") == 89 ]]
+            ;;
+        rollback_pid_change)
+            grep -Fq 'stopped or restarted before it became ready' "$fixture/output"
+            [[ $(wc -l < "$fixture/waits") == 1 ]]
+            ;;
+        rollback_start_failure)
+            grep -Fq 'Simulated rollback start failure.' "$fixture/output"
+            [[ ! -s $fixture/waits ]]
+            ;;
+        inactive_previous)
+            [[ $(cat "$fixture/starts") == 'new pair' ]]
             [[ ! -s $fixture/waits ]]
             ;;
         crash_loop)
@@ -242,8 +292,34 @@ run_case() {
         [[ $(stat -c '%a' "$fixture/bin/eufelia-fieldnode") == 751 ]]
         [[ $(cat "$fixture/units/eufelia-fieldnode.service") == 'old unit' ]]
         [[ $(stat -c '%a' "$fixture/units/eufelia-fieldnode.service") == 640 ]]
-        [[ $(cat "$fixture/active") == active ]]
+        case $scenario in
+            rollback_start_failure|inactive_previous) [[ $(cat "$fixture/active") == inactive ]] ;;
+            *) [[ $(cat "$fixture/active") == active ]] ;;
+        esac
     fi
+    case $scenario in
+        rollback_*) [[ $(cat "$fixture/starts") == $'new pair\nold pair' ]] ;;
+    esac
+    case $scenario in
+        restart_failure|rollback_delayed)
+            grep -Fxq 'Restored the FieldNode files to their previous state.' "$fixture/output"
+            [[ $(grep -F 'The previous FieldNode service ' "$fixture/output") == \
+                'The previous FieldNode service is ready.' ]]
+            ;;
+        rollback_listener_timeout|rollback_pid_change|rollback_start_failure)
+            grep -Fxq 'Restored the FieldNode files to their previous state.' "$fixture/output"
+            [[ $(grep -F 'The previous FieldNode service ' "$fixture/output") == \
+                'The previous FieldNode service did not become ready.' ]]
+            [[ $(grep -Fxc 'Simulated service log.' "$fixture/output") == 2 ]]
+            ;;
+        inactive_previous|fresh_failure)
+            grep -Fxq 'Restored the FieldNode files to their previous state.' "$fixture/output"
+            if grep -Fq 'The previous FieldNode service ' "$fixture/output"; then
+                echo 'Unexpected status for a previously stopped service.' >&2
+                return 1
+            fi
+            ;;
+    esac
     printf 'PASS %s\n' "$scenario"
 }
 
@@ -251,11 +327,16 @@ trap 'echo "Failed at line $LINENO" >&2; find "$scratch" -name output -exec cat 
 set -E
 run_case transfer_failure 1
 run_case delayed_start 0
+run_case rollback_delayed 1
+run_case rollback_listener_timeout 1
+run_case rollback_pid_change 1
+run_case rollback_start_failure 1
 run_case restart_failure 1
 run_case crash_loop 1
 run_case promotion_failure 1
 run_case address_timeout 1
 run_case listener_timeout 1
 run_case enable_failure 1
+run_case inactive_previous 1
 run_case fresh_failure 1 false
 run_case fresh_success 0 false

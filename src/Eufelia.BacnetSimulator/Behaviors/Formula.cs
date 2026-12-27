@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Eufelia.FieldNode.Behaviors;
 
 // Parse once. Nodes close over other nodes or a resolved sample, never source text at scan time.
-internal sealed class Formula(string source, BehaviorContext context, Action? chargeNode)
+internal sealed class Formula(string source, BehaviorContext context, Action chargeNode)
 {
     private int _pos;
     private int _nodes;
@@ -37,7 +37,7 @@ internal sealed class Formula(string source, BehaviorContext context, Action? ch
     private Func<double> Parse(int min)
     {
         if (++_nodes > 128) throw Error("maximum complexity is 128 nodes");
-        chargeNode?.Invoke();
+        chargeNode();
         var left = Atom();
         while (true)
         {

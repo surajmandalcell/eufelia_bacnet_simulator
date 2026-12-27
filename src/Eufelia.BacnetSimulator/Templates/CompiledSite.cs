@@ -8,9 +8,13 @@ namespace Eufelia.FieldNode.Templates;
 
 internal sealed class CompiledSite
 {
+    private const int ConstrainedBehaviorNodes = 65_536;
+    private readonly bool _constrained;
+    private int _behaviorNodes;
     public SiteTemplate Template { get; }
     public bool Custom { get; private set; }
     public Controller[] Controllers { get; }
+    public int TrendCapacity { get; }
     public Dictionary<uint, Station> Stations { get; } = [];
     public Dictionary<(ushort?, byte), Controller> Routes { get; } = [];
     public int ParallelWorkers => Controllers.Length >= 64 ? Environment.ProcessorCount : 1;
@@ -20,10 +24,14 @@ internal sealed class CompiledSite
     private double _elapsed, _dt;
     private DateTime _now;
 
-    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, null) { }
+    internal static bool IsConstrained(long? heapBytes = null) =>
+        (heapBytes ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes) <= (128L << 20);
 
-    internal CompiledSite(SiteTemplate template, Options options, bool custom, Action? chargeBehaviorNode)
+    public CompiledSite(SiteTemplate template, Options options, bool custom) : this(template, options, custom, IsConstrained()) { }
+
+    internal CompiledSite(SiteTemplate template, Options options, bool custom, bool constrained)
     {
+        _constrained = constrained;
         Template = template;
         Custom = custom;
         Validate(template);
@@ -60,6 +68,7 @@ internal sealed class CompiledSite
             }
             catch (ArgumentException e) { throw new ArgumentException($"{path}: {e.Message}", e); }
         }
+        TrendCapacity = constrained ? RollingTrendLog.SiteCapacity(Controllers) : RollingTrendLog.DefaultCapacity;
         _samples = [.. samples.Values];
         for (int i = 0; i < _stations.Length; i++)
         {
@@ -68,17 +77,23 @@ internal sealed class CompiledSite
             {
                 var p = station.Definition.Points[j];
                 if (p.Behavior == null) continue;
-                try { station.Install(p.Key, p.Behavior, chargeBehaviorNode); }
+                try { Install(station, p.Key, p.Behavior); }
                 catch (ArgumentException ex) { throw new ArgumentException($"devices[{i}].points[{j}].behavior: {ex.Message}", ex); }
             }
         }
         _scan = i => _stations[i].Scan(_now, _elapsed, _dt);
     }
 
-    public void Change(uint id, string key, BehaviorSpec behavior, SimClock clock)
+    private void Install(Station station, string key, BehaviorSpec behavior, bool constrained = false)
+    {
+        int limit = _constrained || constrained ? ConstrainedBehaviorNodes : int.MaxValue;
+        _behaviorNodes += station.Install(key, behavior, limit - _behaviorNodes);
+    }
+
+    public void Change(uint id, string key, BehaviorSpec behavior, SimClock clock, bool constrained = false)
     {
         if (!Stations.TryGetValue(id, out var station)) throw new ArgumentException("deviceId: unknown device");
-        station.Install(key, behavior);
+        Install(station, key, behavior, constrained);
         Custom = true;
         Scan(clock, 0);
     }
@@ -187,15 +202,18 @@ internal sealed class CompiledSite
             _ => definition.ProfileId != null ? "Controller logic" : "Manual"
         };
 
-        public void Install(string key, BehaviorSpec spec, Action? chargeBehaviorNode = null)
+        public int Install(string key, BehaviorSpec spec, int freeNodes)
         {
             if (!_index.TryGetValue(key, out int i)) throw new ArgumentException("pointKey: unknown point");
             var point = node.Device.FindByName(key)!;
-            var compiler = new BehaviorCompiler(context, point);
-            var executable = compiler.Compile(spec, chargeBehaviorNode);
+            // Reuse the old program's allowance, but keep it installed and charged until compilation succeeds.
+            int previous = _programs.TryGetValue(point, out var old) ? old.Compiler.NodeCount : 0;
+            var compiler = new BehaviorCompiler(context, point, freeNodes + previous);
+            var executable = compiler.Compile(spec);
             _programs[point] = (compiler, executable);
             node.Scripted.Add(point);
             definition.Points[i] = definition.Points[i] with { Behavior = spec };
+            return compiler.NodeCount - previous;
         }
 
         public void Scan(DateTime now, double elapsed, double dt)
