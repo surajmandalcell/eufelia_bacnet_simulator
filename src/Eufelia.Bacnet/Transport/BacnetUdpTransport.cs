@@ -35,15 +35,26 @@ public sealed class BacnetUdpTransport : IDisposable
 {
     private const int SioUdpConnReset = -1744830452;
 
-    private readonly Socket _socket;
+    private readonly Socket? _socket;
+    private readonly Action<byte[], IPEndPoint> _send;
     private readonly Socket? _broadcastSocket;
     private readonly IPAddress? _broadcastAddress;
     private readonly TransportOptions _options;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
+    private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _disposed;
+    public Task ReceiveCompletion => _completion.Task;
+    public bool IsReceiving => _loop != null && !_completion.Task.IsCompleted && !_stop.IsCancellationRequested;
     private Task? _renewal;
-    private IPEndPoint? _foreignBbmd;
-    private TaskCompletionSource<ushort>? _pendingResult;
+    private sealed record Lease(IPEndPoint Endpoint, long Expires);
+    private volatile Lease? _lease;
+    private IPEndPoint? ForeignBbmd => _lease is { } lease && lease.Expires > Environment.TickCount64
+        ? lease.Endpoint : null;
+    private sealed record RegistrationRequest(IPEndPoint Endpoint, TaskCompletionSource<ushort> Result);
+    private volatile RegistrationRequest? _pendingResult;
+    private CancellationTokenSource? _renewStop;
+    private readonly SemaphoreSlim _registrationGate = new(1, 1);
 
     public IPEndPoint LocalEndPoint { get; }
     public Bbmd? Bbmd { get; }
@@ -55,10 +66,19 @@ public sealed class BacnetUdpTransport : IDisposable
     /// <summary>Optional BVLC handler. Return true to consume the datagram before normal processing.</summary>
     public Func<byte[], IPEndPoint, bool>? DatagramHandler { get; set; }
 
+    internal BacnetUdpTransport(TransportOptions options, IPEndPoint local, Action<byte[], IPEndPoint> send)
+    {
+        _options = options;
+        LocalEndPoint = local;
+        _send = send;
+        if (options.EnableBbmd) Bbmd = new() { Peers = options.BbmdPeers };
+    }
+
     public BacnetUdpTransport(TransportOptions options)
     {
         _options = options;
         _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        _send = (data, target) => _socket.SendTo(data, target);
         try
         {
             _socket.EnableBroadcast = true;
@@ -98,15 +118,45 @@ public sealed class BacnetUdpTransport : IDisposable
         if (options.EnableBbmd) Bbmd = new() { Peers = options.BbmdPeers };
     }
 
-    public void Start() => _loop ??= Task.Run(() => _broadcastSocket is null
-        ? ReceiveLoop(_socket)
-        : Task.WhenAll(ReceiveLoop(_socket), ReceiveLoop(_broadcastSocket)));
+    public void Start()
+    {
+        var socket = _socket ?? throw new InvalidOperationException("No UDP socket.");
+        StartReceiving(token => ReceiveLoop(socket, token),
+            _broadcastSocket is null ? null : token => ReceiveLoop(_broadcastSocket, token));
+    }
 
-    private async Task ReceiveLoop(Socket socket)
+    internal void StartReceiving(Func<CancellationToken, Task> primary, Func<CancellationToken, Task>? broadcast = null)
+    {
+        _loop ??= Task.Run(async () =>
+        {
+            if (broadcast == null) await MonitorReceiver(primary);
+            else await Task.WhenAll(MonitorReceiver(primary), MonitorReceiver(broadcast));
+            _completion.TrySetResult();
+        });
+    }
+
+    private async Task MonitorReceiver(Func<CancellationToken, Task> receive)
+    {
+        try
+        {
+            await receive(_stop.Token);
+            if (!_stop.IsCancellationRequested) throw new IOException("Unexpected end of UDP reception.");
+        }
+        catch (Exception e) when (_stop.IsCancellationRequested &&
+            e is OperationCanceledException or ObjectDisposedException or SocketException) { }
+        catch (Exception e)
+        {
+            // Signal failure immediately, even while a second socket is still waiting.
+            _completion.TrySetException(new IOException("BACnet UDP receiver failed.", e));
+            _stop.Cancel();
+        }
+    }
+
+    private async Task ReceiveLoop(Socket socket, CancellationToken token)
     {
         var buffer = new byte[65536];
         var any = new IPEndPoint(IPAddress.Any, 0);
-        while (!_stop.IsCancellationRequested)
+        while (!token.IsCancellationRequested)
         {
             IPEndPoint remote;
             int length;
@@ -114,21 +164,21 @@ public sealed class BacnetUdpTransport : IDisposable
             {
                 if (socket == _broadcastSocket && OperatingSystem.IsMacOS())
                 {
-                    var result = await socket.ReceiveMessageFromAsync(buffer, SocketFlags.None, any, _stop.Token);
+                    var result = await socket.ReceiveMessageFromAsync(buffer, SocketFlags.None, any, token);
                     if (!result.PacketInformation.Address.Equals(_broadcastAddress)) continue;
                     remote = (IPEndPoint)result.RemoteEndPoint;
                     length = result.ReceivedBytes;
                 }
                 else
                 {
-                    var result = await socket.ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token);
+                    var result = await socket.ReceiveFromAsync(buffer, SocketFlags.None, any, token);
                     remote = (IPEndPoint)result.RemoteEndPoint;
                     length = result.ReceivedBytes;
                 }
             }
-            catch (OperationCanceledException) { return; }
-            catch (ObjectDisposedException) { return; }
-            catch (SocketException) { continue; }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset
+                or SocketError.ConnectionRefused or SocketError.MessageSize or SocketError.Interrupted
+                or SocketError.WouldBlock or SocketError.TimedOut) { continue; }
 
             if (IsSelf(remote)) continue; // our own broadcast, looped back by the network stack
             var data = buffer.AsSpan(0, length).ToArray();
@@ -142,7 +192,7 @@ public sealed class BacnetUdpTransport : IDisposable
     private bool IsSelf(IPEndPoint remote) => remote.Port == LocalEndPoint.Port
         && (remote.Address.Equals(LocalEndPoint.Address) || (LocalEndPoint.Address.Equals(IPAddress.Any) && NetworkCards.IsLocal(remote.Address)));
 
-    private void HandleFrame(byte[] data, IPEndPoint remote)
+    internal void HandleFrame(byte[] data, IPEndPoint remote)
     {
         if (DatagramHandler?.Invoke(data, remote) == true) return;
         var frame = Bvlc.Decode(data);
@@ -155,17 +205,20 @@ public sealed class BacnetUdpTransport : IDisposable
                 break;
             case BvlcFunction.ForwardedNpdu:
             {
+                bool peer = Bbmd?.Peers.Contains(remote) == true;
+                if (!peer && !remote.Equals(ForeignBbmd)) break;
                 var r = new BacnetReader(frame.Body);
                 var origin = Bvlc.ReadEndPoint(r);
+                if (IsSelf(origin)) break;
                 var npdu = r.Rest();
-                if (Bbmd is not null && Bbmd.Peers.Contains(remote))
+                if (peer && Bbmd is not null)
                 {
                     // A peer BBMD sent this: pass it to our subnet and foreign devices, never back to peers.
                     var forwarded = Bvlc.Forwarded(origin, npdu);
                     foreach (var target in _options.BroadcastTargets) SendRaw(forwarded, target);
                     foreach (var f in Bbmd.ForeignDevices) SendRaw(forwarded, f.EndPoint);
                 }
-                if (!IsSelf(origin)) Deliver(npdu, origin, true);
+                Deliver(npdu, origin, true);
                 break;
             }
             case BvlcFunction.DistributeBroadcastToNetwork:
@@ -184,11 +237,14 @@ public sealed class BacnetUdpTransport : IDisposable
             case BvlcFunction.DeleteForeignDeviceTableEntry:
             {
                 var target = Bvlc.ReadEndPoint(new(frame.Body));
-                SendRaw(Bvlc.ResultFrame(Bbmd is not null && Bbmd.Remove(target) ? (ushort)0 : (ushort)0x0050), remote);
+                SendRaw(Bvlc.ResultFrame(Bbmd is not null && target.Equals(remote) && Bbmd.Remove(target) ? (ushort)0 : (ushort)0x0050), remote);
                 break;
             }
             case BvlcFunction.WriteBroadcastDistributionTable: SendRaw(Bvlc.ResultFrame(0x0010), remote); break;
-            case BvlcFunction.Result: _pendingResult?.TrySetResult(new BacnetReader(frame.Body).U16()); break;
+            case BvlcFunction.Result:
+                if (_pendingResult is { } request && request.Endpoint.Equals(remote) && frame.Body.Length == 2)
+                    request.Result.TrySetResult(new BacnetReader(frame.Body).U16());
+                break;
         }
     }
 
@@ -209,7 +265,7 @@ public sealed class BacnetUdpTransport : IDisposable
     public void Broadcast(Npdu npdu)
     {
         var body = npdu.Encode();
-        if (_foreignBbmd is { } bbmd)
+        if (ForeignBbmd is { } bbmd)
         {
             SendRaw(new Bvlc(BvlcFunction.DistributeBroadcastToNetwork, body).Encode(), bbmd);
             return;
@@ -221,7 +277,7 @@ public sealed class BacnetUdpTransport : IDisposable
 
     public void SendRaw(byte[] frame, IPEndPoint destination)
     {
-        try { _socket.SendTo(frame, destination); }
+        try { _send(frame, destination); }
         catch (ObjectDisposedException) { return; }
         Frame?.Invoke(new(DateTime.UtcNow, LocalEndPoint, destination, frame));
     }
@@ -229,16 +285,29 @@ public sealed class BacnetUdpTransport : IDisposable
     /// <summary>Registers with a remote BBMD and renews at half the lifetime. The state stays readable in <see cref="Registration"/>.</summary>
     public async Task<Registration> RegisterForeignDeviceAsync(IPEndPoint bbmd, ushort ttlSeconds, CancellationToken ct = default)
     {
-        if (await RegisterOnce(bbmd, ttlSeconds, ct) != Registration.Accepted) return Registration;
-        _foreignBbmd = bbmd;
-        _renewal ??= Task.Run(async () =>
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
+        await _registrationGate.WaitAsync(linked.Token);
+        try { return await ReplaceRegistration(new(bbmd.Address, bbmd.Port), ttlSeconds, linked.Token); }
+        finally { _registrationGate.Release(); }
+    }
+
+    private async Task<Registration> ReplaceRegistration(IPEndPoint bbmd, ushort ttlSeconds, CancellationToken ct)
+    {
+        _renewStop?.Cancel();
+        if (_renewal != null) await _renewal;
+        _renewStop?.Dispose();
+        _renewStop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var token = _renewStop.Token;
+        _lease = null;
+        if (await RegisterOnce(bbmd, ttlSeconds, ct) != Registration.Accepted || ttlSeconds == 0) return Registration;
+        _renewal = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(5, ttlSeconds / 2)));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(ttlSeconds / 2.0));
             try
             {
-                while (await timer.WaitForNextTickAsync(_stop.Token))
+                while (await timer.WaitForNextTickAsync(token))
                 {
-                    try { await RegisterOnce(bbmd, ttlSeconds, _stop.Token); }
+                    try { await RegisterOnce(bbmd, ttlSeconds, token); }
                     catch (SocketException) { /* network down: try again on the next tick */ }
                 }
             }
@@ -251,21 +320,29 @@ public sealed class BacnetUdpTransport : IDisposable
 
     private async Task<Registration> RegisterOnce(IPEndPoint bbmd, ushort ttl, CancellationToken ct)
     {
-        var pending = _pendingResult = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        SendRaw(new Bvlc(BvlcFunction.RegisterForeignDevice, [(byte)(ttl >> 8), (byte)ttl]).Encode(), bbmd);
-        try { Registration = await pending.Task.WaitAsync(TimeSpan.FromSeconds(3), ct) == 0 ? Registration.Accepted : Registration.Refused; }
+        var pending = _pendingResult = new(bbmd, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        try
+        {
+            SendRaw(new Bvlc(BvlcFunction.RegisterForeignDevice, [(byte)(ttl >> 8), (byte)ttl]).Encode(), bbmd);
+            Registration = await pending.Result.Task.WaitAsync(TimeSpan.FromSeconds(3), ct) == 0
+                ? Registration.Accepted : Registration.Refused;
+        }
         catch (TimeoutException) { Registration = Registration.NoAnswer; }
+        finally { _pendingResult = null; }
+        _lease = Registration == Registration.Accepted && ttl > 0 ? new(bbmd, Environment.TickCount64 + ttl * 1000L) : null;
         return Registration;
     }
 
     public void Dispose()
     {
-        if (_stop.IsCancellationRequested) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
+        if (_loop == null) _completion.TrySetResult();
         _broadcastSocket?.Dispose();
-        _socket.Dispose();
+        _socket?.Dispose();
         try { Task.WaitAll([_loop ?? Task.CompletedTask, _renewal ?? Task.CompletedTask], TimeSpan.FromSeconds(2)); }
         catch (AggregateException) { }
+        _renewStop?.Dispose();
         _stop.Dispose();
     }
 }
