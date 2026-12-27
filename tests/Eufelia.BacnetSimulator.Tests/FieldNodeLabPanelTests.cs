@@ -100,7 +100,7 @@ public sealed class FieldNodeLabPanelTests(FieldNodeRuntimeTests.PiHost host) : 
     public async Task Edits_every_field_of_a_behavior(string kind, params string[] fields)
     {
         var script = Part(await Page(), "script");
-        var row = Regex.Match(script, $@"^{kind}:\[(.*)\],?$", RegexOptions.Multiline).Groups[1].Value;
+        var row = Regex.Match(script, $@"^{kind}:\[(.*)\],?\r?$", RegexOptions.Multiline).Groups[1].Value;
         Assert.Equal(fields, Regex.Matches(row, @"\['(\w+)',").Select(m => m.Groups[1].Value));
     }
 
