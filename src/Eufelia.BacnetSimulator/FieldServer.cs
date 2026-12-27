@@ -21,7 +21,7 @@ internal sealed class FieldServer
     private readonly Dictionary<Controller, ServiceDispatcher> _services = [];
     private ushort[] _networks = [];
     private readonly Lock _gate = new();
-    private readonly List<Subscription> _subscriptions = [];
+    private readonly LinkedList<Subscription> _subscriptions = new();
     private readonly Dictionary<Transaction, Pending> _pending = [];
     private readonly Dictionary<Controller, Traffic> _traffic = [];
     private readonly Dictionary<BacnetObject, Queue<double>> _history = [];
@@ -367,38 +367,50 @@ internal sealed class FieldServer
     private void Subscribe(Controller node, BacnetAddress peer, SubscribeCovRequest request)
     {
         var point = node.Device.Find(request.Object) ?? throw new BacnetErrorException(ErrorClass.Object, ErrorCode.UnknownObject);
-        var previous = _subscriptions.Find(s => s.Node == node && s.Point == point && s.Peer == peer && s.Request.ProcessId == request.ProcessId);
-        if (previous != null) Remove(previous);
+        for (var item = _subscriptions.First; item != null; item = item.Next)
+        {
+            var s = item.Value;
+            if (s.Node != node || s.Point != point || s.Peer != peer || s.Request.ProcessId != request.ProcessId) continue;
+            if (s.Waiting is { } key) _pending.Remove(key);
+            if (request.IsCancellation) _subscriptions.Remove(item);
+            else item.Value = new(node, peer, point, request); // Renew in place, preserving the queue order.
+            return;
+        }
         if (request.IsCancellation) return;
         int limit = Math.Max(128, Controllers.Length * 16);
         if (_subscriptions.Count >= limit)
         {
             var now = Environment.TickCount64;
-            _subscriptions.RemoveAll(s =>
+            for (var item = _subscriptions.First; item != null;)
             {
-                if (s.Expires > now) return false;
-                if (s.Waiting is { } key) _pending.Remove(key);
-                return true;
-            });
+                var next = item.Next;
+                if (item.Value.Expires <= now) Remove(item);
+                item = next;
+            }
         }
         if (_subscriptions.Count >= limit)
             throw new BacnetErrorException(ErrorClass.Resources, ErrorCode.CovSubscriptionFailed);
-        _subscriptions.Add(new(node, peer, point, request));
+        _subscriptions.AddLast(new Subscription(node, peer, point, request));
     }
 
-    private void Remove(Subscription s)
+    private void Remove(LinkedListNode<Subscription> item)
     {
-        if (s.Waiting is { } key) _pending.Remove(key);
-        _subscriptions.Remove(s);
+        if (item.Value.Waiting is { } key) _pending.Remove(key);
+        _subscriptions.Remove(item);
     }
 
     private void Notify()
     {
         var now = Environment.TickCount64;
-        for (int i = _subscriptions.Count - 1; i >= 0; i--)
+        // Visit each subscription once. A confirmed sender goes behind all
+        // waiters, even if its value changes again before the next free slot.
+        var next = _subscriptions.First;
+        for (int left = _subscriptions.Count; left > 0 && next != null; left--)
         {
-            var s = _subscriptions[i];
-            if (s.Expires <= now) { Remove(s); continue; }
+            var item = next;
+            next = item.Next;
+            var s = item.Value;
+            if (s.Expires <= now) { Remove(item); continue; }
             if (!_services[s.Node].CanInitiate || s.Waiting != null) continue;
             if (s.Request.Confirmed == true && _pending.Count >= MaxPendingNotifications) continue;
             var value = s.Point.PresentValue;
@@ -414,6 +426,8 @@ internal sealed class FieldServer
                 Transaction id;
                 do { id = new(s.Node, s.Peer, ++_invoke); } while (_pending.ContainsKey(id));
                 s.Waiting = id;
+                _subscriptions.Remove(item);
+                _subscriptions.AddLast(item);
                 var apdu = Apdu.Confirmed(id.Invoke, ConfirmedService.ConfirmedCovNotification, body);
                 Transmit(id, _pending[id] = new(apdu, s));
             }
