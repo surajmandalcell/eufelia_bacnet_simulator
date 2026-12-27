@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Eufelia.Core.Protocol;
 using Eufelia.Core.Transport;
 
@@ -117,13 +118,18 @@ public sealed class LabBbmdNode(IPEndPoint local, TransportOptions options, Time
         }
         catch (BacnetDecodeException) { return false; }
 
-        deliver(new(npdu, origin, true));
+        try { deliver(new(npdu, origin, true)); }
+        catch (SocketException) { /* A local reply failed. Forward the other copies. */ }
         var destinations = _foreign.Keys.ToHashSet();
         if (!forwarded) destinations.UnionWith(options.BbmdPeers);
         if (!localBroadcast) destinations.UnionWith(options.BroadcastTargets);
         destinations.ExceptWith([local, origin, from]);
         var bytes = Bvlc.Forwarded(origin, body);
-        foreach (var destination in destinations) send(bytes, destination);
+        foreach (var destination in destinations)
+        {
+            try { send(bytes, destination); }
+            catch (SocketException) { /* Only this destination missed the broadcast. */ }
+        }
         return true;
     }
 

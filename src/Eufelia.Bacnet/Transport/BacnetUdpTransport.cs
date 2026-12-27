@@ -218,8 +218,8 @@ public sealed class BacnetUdpTransport : IDisposable
                 {
                     // A peer BBMD sent this: pass it to our subnet and foreign devices, never back to peers.
                     var forwarded = Bvlc.Forwarded(origin, npdu);
-                    foreach (var target in _options.BroadcastTargets) SendRaw(forwarded, target);
-                    foreach (var f in Bbmd.ForeignDevices) SendRaw(forwarded, f.EndPoint);
+                    foreach (var target in _options.BroadcastTargets) SendCopy(forwarded, target);
+                    foreach (var f in Bbmd.ForeignDevices) SendCopy(forwarded, f.EndPoint);
                 }
                 Deliver(npdu, origin, true);
                 break;
@@ -245,8 +245,10 @@ public sealed class BacnetUdpTransport : IDisposable
             }
             case BvlcFunction.WriteBroadcastDistributionTable: SendRaw(Bvlc.ResultFrame(0x0010), remote); break;
             case BvlcFunction.Result:
-                if (_pendingResult is { } request && request.Endpoint.Equals(remote) && frame.Body.Length == 2)
-                    request.Result.TrySetResult(new BacnetReader(frame.Body).U16());
+                // Other BVLC operations can return a NAK from the same endpoint during renewal.
+                if (_pendingResult is { } request && request.Endpoint.Equals(remote)
+                    && frame.Body is [0, 0 or 0x30])
+                    request.Result.TrySetResult(frame.Body[1]);
                 break;
         }
     }
@@ -258,9 +260,9 @@ public sealed class BacnetUdpTransport : IDisposable
     {
         if (Bbmd is null) return;
         var forwarded = Bvlc.Forwarded(origin, npdu);
-        foreach (var peer in Bbmd.Peers) if (!peer.Equals(LocalEndPoint)) SendRaw(forwarded, peer);
-        foreach (var f in Bbmd.ForeignDevices) if (!f.EndPoint.Equals(except)) SendRaw(forwarded, f.EndPoint);
-        if (toLocalSubnet) foreach (var target in _options.BroadcastTargets) if (!IsSelf(target)) SendRaw(forwarded, target);
+        foreach (var peer in Bbmd.Peers) if (!peer.Equals(LocalEndPoint)) SendCopy(forwarded, peer);
+        foreach (var f in Bbmd.ForeignDevices) if (!f.EndPoint.Equals(except)) SendCopy(forwarded, f.EndPoint);
+        if (toLocalSubnet) foreach (var target in _options.BroadcastTargets) if (!IsSelf(target)) SendCopy(forwarded, target);
     }
 
     public void Send(Npdu npdu, IPEndPoint destination) => SendRaw(new Bvlc(BvlcFunction.OriginalUnicastNpdu, npdu.Encode()).Encode(), destination);
@@ -274,8 +276,14 @@ public sealed class BacnetUdpTransport : IDisposable
             return;
         }
         var frame = new Bvlc(BvlcFunction.OriginalBroadcastNpdu, body).Encode();
-        foreach (var target in _options.BroadcastTargets) SendRaw(frame, target);
+        foreach (var target in _options.BroadcastTargets) SendCopy(frame, target);
         Repeat(body, LocalEndPoint, toLocalSubnet: false, except: null);
+    }
+
+    private void SendCopy(byte[] frame, IPEndPoint destination)
+    {
+        try { SendRaw(frame, destination); }
+        catch (SocketException) { /* Continue with other destinations and local delivery. */ }
     }
 
     public void SendRaw(byte[] frame, IPEndPoint destination)
