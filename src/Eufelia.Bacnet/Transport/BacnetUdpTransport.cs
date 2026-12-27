@@ -40,6 +40,7 @@ public sealed class BacnetUdpTransport : IDisposable
     private readonly Socket? _broadcastSocket;
     private readonly IPAddress? _broadcastAddress;
     private readonly TransportOptions _options;
+    private readonly TimeProvider _clock = TimeProvider.System;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -47,9 +48,10 @@ public sealed class BacnetUdpTransport : IDisposable
     public Task ReceiveCompletion => _completion.Task;
     public bool IsReceiving => _loop != null && !_completion.Task.IsCompleted && !_stop.IsCancellationRequested;
     private Task? _renewal;
-    private sealed record Lease(IPEndPoint Endpoint, long Expires);
+    private sealed record Lease(IPEndPoint Endpoint, long Started, TimeSpan Lifetime, CancellationToken Cancellation);
     private volatile Lease? _lease;
-    private IPEndPoint? ForeignBbmd => _lease is { } lease && lease.Expires > Environment.TickCount64
+    private IPEndPoint? ForeignBbmd => _lease is { } lease && !lease.Cancellation.IsCancellationRequested
+        && _clock.GetElapsedTime(lease.Started) < lease.Lifetime
         ? lease.Endpoint : null;
     private sealed record RegistrationRequest(IPEndPoint Endpoint, TaskCompletionSource<ushort> Result);
     private volatile RegistrationRequest? _pendingResult;
@@ -66,9 +68,10 @@ public sealed class BacnetUdpTransport : IDisposable
     /// <summary>Optional BVLC handler. Return true to consume the datagram before normal processing.</summary>
     public Func<byte[], IPEndPoint, bool>? DatagramHandler { get; set; }
 
-    internal BacnetUdpTransport(TransportOptions options, IPEndPoint local, Action<byte[], IPEndPoint> send)
+    internal BacnetUdpTransport(TransportOptions options, IPEndPoint local, Action<byte[], IPEndPoint> send, TimeProvider? clock = null)
     {
         _options = options;
+        _clock = clock ?? TimeProvider.System;
         LocalEndPoint = local;
         _send = send;
         if (options.EnableBbmd) Bbmd = new() { Peers = options.BbmdPeers };
@@ -299,15 +302,15 @@ public sealed class BacnetUdpTransport : IDisposable
         _renewStop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         var token = _renewStop.Token;
         _lease = null;
-        if (await RegisterOnce(bbmd, ttlSeconds, ct) != Registration.Accepted || ttlSeconds == 0) return Registration;
+        if (await RegisterOnce(bbmd, ttlSeconds, token, ct) != Registration.Accepted || ttlSeconds == 0) return Registration;
         _renewal = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(ttlSeconds / 2.0));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(ttlSeconds / 2.0), _clock);
             try
             {
                 while (await timer.WaitForNextTickAsync(token))
                 {
-                    try { await RegisterOnce(bbmd, ttlSeconds, token); }
+                    try { await RegisterOnce(bbmd, ttlSeconds, token, token); }
                     catch (SocketException) { /* network down: try again on the next tick */ }
                 }
             }
@@ -316,21 +319,28 @@ public sealed class BacnetUdpTransport : IDisposable
         return Registration;
     }
 
-    public Registration Registration { get; private set; }
+    private volatile Registration _registration;
+    public Registration Registration => _registration;
 
-    private async Task<Registration> RegisterOnce(IPEndPoint bbmd, ushort ttl, CancellationToken ct)
+    private async Task<Registration> RegisterOnce(IPEndPoint bbmd, ushort ttl, CancellationToken leaseToken, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        Registration registration;
         var pending = _pendingResult = new(bbmd, new(TaskCreationOptions.RunContinuationsAsynchronously));
         try
         {
             SendRaw(new Bvlc(BvlcFunction.RegisterForeignDevice, [(byte)(ttl >> 8), (byte)ttl]).Encode(), bbmd);
-            Registration = await pending.Result.Task.WaitAsync(TimeSpan.FromSeconds(3), ct) == 0
+            registration = await pending.Result.Task.WaitAsync(TimeSpan.FromSeconds(3), _clock, ct) == 0
                 ? Registration.Accepted : Registration.Refused;
         }
-        catch (TimeoutException) { Registration = Registration.NoAnswer; }
+        catch (TimeoutException) { registration = Registration.NoAnswer; }
         finally { _pendingResult = null; }
-        _lease = Registration == Registration.Accepted && ttl > 0 ? new(bbmd, Environment.TickCount64 + ttl * 1000L) : null;
-        return Registration;
+        ct.ThrowIfCancellationRequested();
+        // Replacement clears the old lease before sending. A missed renewal keeps its original lifetime.
+        if (registration != Registration.NoAnswer)
+            _lease = registration == Registration.Accepted && ttl > 0
+                ? new(bbmd, _clock.GetTimestamp(), TimeSpan.FromSeconds(ttl), leaseToken) : null;
+        return _registration = registration;
     }
 
     public void Dispose()
