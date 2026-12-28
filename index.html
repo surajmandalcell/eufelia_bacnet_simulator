@@ -192,6 +192,7 @@ body{margin:0}
 .eu .dh>.seg button{font-size:12px}
 .eu .sar{grid-template-columns:1fr}
 }
+.eu .hr .row{flex-wrap:wrap;row-gap:8px}
 @media(prefers-reduced-motion:reduce){.eu *{animation:none!important;transition:none!important}}
 
 .eu .wrap{flex-wrap:wrap}.eu .seg{height:auto}.eu .seg button{min-height:27px}.eu .tr3s{padding-bottom:8px}
@@ -494,7 +495,7 @@ function docs(id, view) {
   }, { tick: simTick, every: 1000 })
   return m
 }
-docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a></div><div class="fx">${FACTS}</div></div>
+docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a><a class="btn" href="./benchmark.html">Pi benchmark</a></div><div class="fx">${FACTS}</div></div>
   <section id="lab" data-sec="lab" class="bare">${console1(s)}</section>${sect('start', ...QL, quick(s))}${rest4(s,true)}<footer>MIT license · Copyright (c) 2026 Suraj Mandal</footer></div>`}</div>`)
 }
 

@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Raspberry Pi Zero 2 W model benchmark | Eufelia BACnet Simulator</title>
+<meta name="description" content="Local read capacity and latency of an isolated Python and C model prototype on a Raspberry Pi Zero 2 W, with charts and data from 82 trials.">
+<link rel="icon" href="./eufelia.svg">
+<style>
+@font-face { font-family: Inter; src: url(./inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(./jetbrains_mono_regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(./jetbrains_mono_bold.woff2) format("woff2"); font-weight: 600 800; font-display: swap; }
+:root {
+  color-scheme: light;
+  --sans: Inter, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --navy: #14305c;
+  --link: #174a9b;
+  --ink: #181c22;
+  --ink-2: #555e6b;
+  --ink-3: #646d7a;
+  --page: #ffffff;
+  --wash: #f6f7f9;
+  --wash-2: #e9edf3;
+  --hair: #e1e5ea;
+  --axis: #b8c0c9;
+  --in: #1f5fc4;
+  --after: #7fb0f0;
+  --never: #e29a1c;
+  --lost: #c93a30;
+  --flight: #87919e;
+  --wait: #cdd3da;
+  --pad: clamp(16px, 4vw, 56px);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, figure, ul, dl, dd { margin: 0; padding: 0; }
+h1, h2, h3 { text-wrap: balance; font-weight: 650; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+button, a, summary, svg, .scroll { outline: none; }
+a:focus-visible, summary:focus-visible, svg:focus-visible { background: var(--wash-2); border-radius: 6px; }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { width: 100%; max-width: 1392px; margin-inline: auto; padding-inline: var(--pad); }
+
+/* Header */
+.top { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--hair); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 54px; }
+.top a { display: inline-flex; align-items: center; min-height: 34px; border-radius: 7px; text-decoration: none; white-space: nowrap; }
+.brand { gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.brand img { display: block; width: 24px; height: 24px; padding: 2px; border-radius: 6px; background: var(--navy); }
+.top nav { display: flex; margin-right: -12px; }
+.top nav a { padding: 0 12px; color: var(--link); font-size: 14px; font-weight: 550; transition: background-color .15s; }
+.top nav a:hover { background: var(--wash-2); }
+
+/* Summary */
+.hero { padding-block: clamp(28px, 4vw, 56px) 64px; }
+.intro { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px clamp(32px, 5vw, 80px); align-items: start; }
+.kind { font-size: 14px; font-weight: 550; color: var(--link); }
+h1 { margin-top: 10px; font-size: clamp(32px, 3.7vw, 50px); line-height: 1.1; letter-spacing: -.032em; }
+.summary { margin-top: 16px; font-size: 18px; color: var(--ink-2); max-width: 58ch; text-wrap: pretty; }
+.sub { font-size: 14px; color: var(--ink-2); margin-top: 6px; max-width: 96ch; text-wrap: pretty; }
+.bad { color: #ab2526; font-weight: 600; }
+
+.scope { padding: 20px 22px 10px; border-radius: 12px; background: #f1f5fd; box-shadow: inset 0 0 0 1px #cfdcf3; font-size: 14px; }
+.scope h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.012em; }
+.scope dl { margin-top: 12px; }
+.scope dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #d9e3f5; }
+.scope dt { color: var(--ink-2); }
+.scope dd { font-weight: 550; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 40px; border-block: 1px solid var(--hair); }
+.stat { padding: 22px 24px; border-left: 1px solid var(--hair); }
+.stat:first-child { padding-left: 0; border-left: 0; }
+.stat:last-child { padding-right: 0; }
+.stat dt { font-size: 14px; font-weight: 550; }
+.value { margin-top: 6px; font-size: clamp(32px, 3.2vw, 44px); line-height: 1.1; letter-spacing: -.035em; font-weight: 680; }
+.value small { margin-left: 6px; font-size: 16px; letter-spacing: 0; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.stat:first-child .value { color: var(--in); }
+.note { margin-top: 8px; font-size: 14px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+
+/* Main chart: head, rows, gridlines and axis share one set of columns */
+.fate { --cols: 72px minmax(0, 1fr) 80px; --gap: 16px; margin-top: 48px; }
+.fate h2 { font-size: clamp(24px, 2.2vw, 28px); line-height: 1.2; letter-spacing: -.022em; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 16px; font-size: 14px; color: var(--ink-2); }
+.legend span, .key span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.dash { width: 0; height: 16px; margin-inline: 5px; border-left: 2px dashed var(--ink); flex: none; }
+.row, .rowhead, .rules, .axis { display: grid; grid-template-columns: var(--cols); gap: var(--gap); align-items: center; }
+.rowhead { margin-top: 20px; padding-bottom: 8px; font-size: 13px; font-weight: 550; line-height: 1.3; align-items: end; }
+.rowhead small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.rowhead > :last-child, .row > :last-child { text-align: right; }
+.rows { position: relative; }
+.rules { position: absolute; inset: 0; align-items: stretch; pointer-events: none; }
+.rules > div, .axis > div { grid-column: 2; position: relative; }
+.rules i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hair); }
+.rules i:first-child { background: var(--axis); }
+.rules.over { z-index: 2; }
+.rules.over i { width: 0; margin-left: -1px; background: none; border-left: 2px dashed var(--ink); }
+.axis { margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+.axis > div { height: 20px; }
+.axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+#fate { position: relative; z-index: 1; }
+.row {
+  width: calc(100% + 24px); margin-inline: -12px; padding: 6px 12px; border-radius: 8px;
+  transition: background-color .15s;
+}
+.row:hover { background: rgb(20 48 92 / .05); }
+.row:focus-visible, .row[aria-pressed="true"] { background: rgb(20 48 92 / .09); }
+.row b { font: 600 14px/1.4 var(--mono); }
+.bar { display: flex; gap: 2px; height: 34px; }
+.seg { flex: 0 1 0; min-width: 2px; border-radius: 4px; overflow: hidden; transition: flex-grow .25s ease-out; }
+.seg i { display: block; font: 600 13px/34px var(--sans); color: #fff; padding-left: 10px; white-space: nowrap; }
+.hint { margin-top: 12px; font-size: 14px; color: var(--ink-2); max-width: 96ch; text-wrap: pretty; }
+
+/* Sections */
+section.block { padding-block: 64px; border-top: 1px solid var(--hair); scroll-margin-top: 54px; }
+.block h2 { font-size: clamp(24px, 2.2vw, 28px); line-height: 1.2; letter-spacing: -.022em; }
+.lede { margin-top: 8px; color: var(--ink-2); max-width: 72ch; text-wrap: pretty; }
+
+/* One burst */
+.burst { background: var(--wash); }
+.pick { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; margin-top: 24px; }
+.pick .lab { font-size: 14px; color: var(--ink-2); margin-bottom: 6px; }
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(74px, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: #dfe4e9; }
+.steps button { min-height: 38px; padding: 0 12px; border-radius: 7px; text-align: center; font-size: 15px; font-weight: 560; transition: background-color .15s; }
+.steps button:hover, .steps button:focus-visible { background: #ebeff2; }
+.steps button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(18, 22, 28, .16); }
+.plain { min-height: 44px; padding: 0 14px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--hair); font-size: 15px; font-weight: 560; }
+.plain:hover, .plain:focus-visible { background: var(--wash-2); }
+.story { margin-top: 28px; font-size: 20px; line-height: 1.4; letter-spacing: -.012em; font-weight: 550; max-width: 68ch; text-wrap: pretty; }
+.which { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.stage { margin-top: 32px; }
+.stage h3 { font-size: 16px; }
+.stage p { font-size: 14px; color: var(--ink-2); }
+.stage .bar { height: 44px; margin-top: 10px; }
+.stage .seg { border-radius: 5px; }
+.parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; margin-top: 12px; }
+.parts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.part { display: grid; grid-template-columns: 12px minmax(0, 1fr); column-gap: 9px; }
+.part .sw { margin-top: 8px; }
+.part b { font-size: 20px; font-weight: 640; letter-spacing: -.015em; }
+.part em { font-style: normal; color: var(--ink-2); font-size: 14px; margin-left: 6px; }
+.part span:last-child { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 36px; padding-top: 20px; border-top: 1px solid #d5dbe1; }
+.facts dt { font-size: 14px; color: var(--ink-2); }
+.facts dd { font-size: 20px; font-weight: 640; letter-spacing: -.015em; }
+.facts dd small { display: block; font-size: 14px; line-height: 1.4; letter-spacing: 0; font-weight: 400; color: var(--ink-2); }
+
+/* Compare */
+.groups { margin-top: 22px; display: grid; gap: 14px; }
+.group { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: start; }
+.group h3 { font-size: 15px; padding-top: 10px; overflow-wrap: anywhere; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 8px; }
+.opt {
+  display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--hair); transition: background-color .15s; font-size: 15px; line-height: 1.35;
+}
+.opt:hover, .opt:focus-visible { background: var(--wash); }
+.opt[aria-pressed="true"] { background: var(--wash-2); }
+.opt[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; }
+.opt .sw { width: 14px; height: 14px; margin-top: 3px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--axis); }
+.opt[aria-pressed="true"] .sw { box-shadow: none; }
+.opt small { display: block; font-size: 13.5px; color: var(--ink-2); }
+.count { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+.charts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 52px clamp(28px, 3.4vw, 56px); margin-top: 36px; }
+.charts figure { grid-column: span 3; min-width: 0; }
+.charts .third { grid-column: span 2; }
+.charts .full { grid-column: 1 / -1; }
+figcaption h3 { font-size: 18px; line-height: 1.3; letter-spacing: -.012em; }
+figcaption p { font-size: 14px; color: var(--ink-2); margin-top: 3px; line-height: 1.4; text-wrap: pretty; }
+.key { display: flex; flex-wrap: wrap; gap: 3px 18px; margin-top: 8px; font-size: 13.5px; color: var(--ink-2); }
+.key i { width: 16px; height: 3px; border-radius: 2px; flex: none; }
+.plot { margin-top: 10px; }
+.plot svg { display: block; width: 100%; touch-action: pan-y; }
+svg text { font: 13px var(--sans); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+svg .val { font-weight: 640; fill: var(--ink); font-size: 14px; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+
+/* Table */
+.tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px 32px; }
+.tools .steps { background: var(--wash-2); }
+.tools .steps button { padding-inline: 16px; }
+.scroll { overflow-x: auto; margin-top: 22px; scrollbar-width: thin; scrollbar-color: rgba(18, 22, 28, .22) transparent; }
+.scroll:focus-visible { background: var(--wash); }
+.scroll.r { mask-image: linear-gradient(270deg, transparent, #000 20px); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 12px; text-align: right; white-space: nowrap; }
+/* The load column stays in view while the rest scrolls sideways. */
+tr.d { background: #fff; }
+tr.d > th, thead th:first-child { position: sticky; left: 0; z-index: 1; }
+tr.d > th { background: inherit; }
+thead th:first-child { background: #fff; }
+.scroll.l tr.d > th, .scroll.l thead th:first-child { box-shadow: 1px 0 var(--axis); }
+thead th { font-weight: 560; color: var(--ink-2); vertical-align: bottom; font-size: 13.5px; line-height: 1.3; border-bottom: 1px solid var(--axis); }
+thead small { display: block; font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
+tbody th { font-weight: 620; text-align: left; }
+tbody tr:nth-child(even of .d) { background: var(--wash); }
+tr.cfg th { padding-top: 22px; font-size: 14px; background: #fff; }
+tr.cfg th > span { position: sticky; left: 12px; display: inline-block; max-width: calc(100vw - 2 * var(--pad) - 24px); white-space: normal; }
+tr.cfg .sw { display: inline-block; margin-right: 8px; vertical-align: -1px; }
+th:first-child { text-align: left; }
+td small { color: var(--ink-3); font-size: 12.5px; }
+td .hit { font-weight: 640; }
+tbody button { padding: 6px 8px; margin: -6px -8px; border-radius: 6px; font: 600 14px/1.4 var(--mono); color: var(--link); text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+tbody button:hover, tbody button:focus-visible { background: var(--wash-2); }
+
+/* Method */
+.method { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px clamp(32px, 5vw, 88px); margin-top: 24px; }
+.method h3 { font-size: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--axis); }
+.method dl > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hair); font-size: 15px; line-height: 1.5; }
+.method dt { font-weight: 600; }
+.method dd { color: var(--ink-2); text-wrap: pretty; }
+
+/* Footer */
+.foot { border-top: 1px solid var(--hair); font-size: 14px; }
+.foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; padding-block: 20px; color: var(--ink-2); }
+.foot nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.foot a { display: inline-flex; align-items: center; min-height: 34px; color: var(--link); font-weight: 550; }
+
+#tip {
+  position: fixed; z-index: 9; left: 0; top: 0; max-width: min(340px, calc(100vw - 16px)); padding: 11px 13px; border-radius: 10px;
+  background: #fff; box-shadow: 0 0 0 1px rgba(18, 22, 28, .1), 0 10px 30px rgba(18, 22, 28, .14);
+  font-size: 14px; line-height: 1.4; pointer-events: none; opacity: 0; transition: opacity .12s;
+}
+#tip.on { opacity: 1; }
+#tip h4 { margin: 0 0 4px; font-size: 14px; font-weight: 640; }
+#tip div { display: grid; grid-template-columns: 14px auto minmax(0, 1fr); gap: 8px; align-items: baseline; }
+#tip div i { width: 14px; height: 3px; border-radius: 2px; align-self: center; }
+#tip div b { font-variant-numeric: tabular-nums; font-weight: 640; }
+#tip div span { color: var(--ink-2); }
+.empty { padding-block: 18vh; }
+
+@media (max-width: 1080px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; padding-block: 24px; }
+  .stat, .stat:first-child, .stat:last-child { padding: 0; border: 0; }
+  .charts figure, .charts .third { grid-column: 1 / -1; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .intro { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  section.block { padding-block: 44px; }
+  .hero { padding-bottom: 44px; }
+  .summary { font-size: 16px; }
+  .stats { margin-top: 32px; gap: 28px 16px; }
+  .fate { --cols: 56px minmax(0, 1fr) 62px; --gap: 10px; margin-top: 36px; }
+  .row { width: calc(100% + 16px); margin-inline: -8px; padding: 6px 8px; }
+  .row b { font-size: 13px; }
+  .seg i { padding-left: 7px; }
+  .pick { gap: 18px; }
+  .steps { width: 100%; }
+  .steps button { min-height: 40px; }
+  .plain { width: 100%; text-align: center; }
+  .tools > div { width: 100%; }
+  .steps.loads { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .steps.loads button { padding: 0 4px; }
+  .charts { gap: 40px; }
+  tr.d > th, tr.d > td { padding-block: 12px; }
+  .foot a { min-height: 40px; }
+  .pick > div { width: 100%; }
+  .parts, .parts.three { grid-template-columns: minmax(0, 1fr); }
+  .group, .method { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .group h3 { padding-top: 4px; }
+  .opts { grid-template-columns: minmax(0, 1fr); }
+  .method dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .method > div + div { margin-top: 24px; }
+}
+@media (max-width: 560px) {
+  .top { position: static; }
+  .top .wrap { flex-wrap: wrap; padding-block: 8px 4px; }
+  .top nav { width: 100%; margin-inline: -12px; }
+  .top a { min-height: 40px; }
+  section.block { scroll-margin-top: 0; }
+  .scope { padding-inline: 16px; }
+  .scope dl > div { grid-template-columns: 92px minmax(0, 1fr); }
+}
+@media (max-width: 460px) { .facts { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+@media (prefers-contrast: more), (forced-colors: active) {
+  :is(a, button, summary, svg, .scroll):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="./eufelia.svg" width="24" height="24" alt="">Eufelia BACnet Simulator</a>
+    <nav aria-label="Project">
+      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
+      <a href="./ceiling.csv" download>Download CSV</a>
+    </nav>
+  </div>
+</header>
+
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+
+<main id="empty" class="wrap empty" hidden>
+  <h1>The results did not load</h1>
+  <p class="summary">All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
+</main>
+
+<main id="report" hidden>
+  <div class="hero wrap">
+    <div class="intro">
+      <div>
+        <p class="kind">Simulation prototype benchmark</p>
+        <h1>About 20,000 local reads per second on a Raspberry Pi Zero 2 W</h1>
+        <p class="summary">With 4,096 models, the Pi returned 95% of reads within 33 ms at a load of 20,000 reads/s. At 50,000 reads/s, clearing a four-second burst took another 5.69 seconds.</p>
+      </div>
+      <aside class="scope" aria-labelledby="scopeTitle">
+        <h2 id="scopeTitle">Test setup and scope</h2>
+        <dl>
+          <div><dt>Tested</dt><dd>A separate, isolated Python and C model prototype</dd></div>
+          <div><dt>Computer</dt><dd>One Raspberry Pi Zero 2 W</dd></div>
+          <div><dt>Transport</dt><dd>Local Unix sockets, no network</dd></div>
+          <div><dt>One read</dt><dd>A JSON reply with ten values</dd></div>
+          <div><dt>Not measured</dt><dd>.NET simulator throughput and BACnet/IP rates</dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <dl class="stats" id="stats"></dl>
+
+    <div class="fate">
+      <h2>How much work remained after each burst?</h2>
+      <p class="sub" id="fateSub"></p>
+      <div class="legend" id="fateLegend"></div>
+      <div class="rowhead"><span>Offered<small>reads/s</small></span><span>Outcome of all scheduled reads<small>number of reads</small></span><span>Answered<small>reads/s</small></span></div>
+      <div class="rows">
+        <div class="rules" aria-hidden="true"><div id="rules"></div></div>
+        <div id="fate"></div>
+        <div class="rules over" aria-hidden="true"><div id="mark"></div></div>
+      </div>
+      <div class="axis num" aria-hidden="true"><div id="axis"></div></div>
+      <p class="hint">The percentage in each bar is the share answered during the burst. The answered rate counts those replies only. Select a load to see its reads in detail.</p>
+    </div>
+  </div>
+
+  <section class="block burst" id="burst">
+    <div class="wrap">
+      <h2>One burst in detail</h2>
+      <p class="lede" id="burstCfg"></p>
+      <div class="pick">
+        <div><p class="lab" id="loadLab">Offered load (reads/s)</p><div class="steps loads num" id="loads" role="group" aria-labelledby="loadLab"></div></div>
+        <div><p class="lab" id="queueLab">Queue limit at 50,000 reads/s</p><div class="steps num" role="group" aria-labelledby="queueLab">
+          <button id="shortQueue" type="button">3 s</button><button id="longQueue" type="button">12 s</button>
+        </div></div>
+        <button class="plain" id="back" type="button">Back to the main load test</button>
+      </div>
+      <p class="story" id="story" aria-live="polite"></p>
+      <p class="which" id="which"></p>
+      <div id="stages"></div>
+      <dl class="facts" id="facts"></dl>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <h2>Compare the test configurations</h2>
+      <p class="lede">Each point is the median of its trials. The thin vertical line through a point runs from the lowest trial to the highest.</p>
+      <div class="groups" id="groups"></div>
+      <p class="count" id="count" aria-live="polite"></p>
+      <div class="charts" id="charts"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <div class="tools">
+        <div>
+          <h2>Results by load</h2>
+          <p class="lede">Each row shows the medians for one load. If the worst trial had more unsent or lost reads than the median, its count follows in brackets.</p>
+        </div>
+        <div class="steps" role="group" aria-label="Rows in the table">
+          <button type="button" id="tSel">Selected</button><button type="button" id="tAll">All configurations</button>
+        </div>
+      </div>
+      <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Result table"><table id="table"></table></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <h2>Method and definitions</h2>
+      <p class="lede">These results describe short bursts on one small computer. Use them to compare the tested model configurations, not to size a BACnet network or a production system.</p>
+      <div class="method">
+        <div><h3>Method and limits</h3><dl id="limits"></dl></div>
+        <div><h3>Definitions</h3><dl id="defs"></dl></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Raw data: 82 trials, 34 columns</span>
+    <nav aria-label="Footer">
+      <a href="./ceiling.csv" download>Download ceiling.csv</a>
+      <a href="./">Simulator home</a>
+      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
+    </nav>
+  </div>
+</footer>
+<div id="tip" role="status"></div>
+
+<script>
+const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype with simulated controller models. No .NET simulator, BACnet stack, network link or physical controller was under load, so these rates do not apply to them."],["Trials","82 completed trials. Of 7,002,000 scheduled reads, 6,653,210 were answered and 348,790 were never sent."],["Failed replies","The test stops with an error if a sent read is never answered, and that trial is not saved to the CSV. No trial ended with this error."],["Load","Reads are scheduled at a fixed rate that does not wait for replies. Up to three workers answer them. A single worker levelled off near 6,450 reads/s."],["Replies","Each read returns ten values from one simulated controller as JSON. Every reply is checked for sequence, brackets and field count. Local Unix sockets have different delivery guarantees from UDP."],["Duration","Most bursts last 3 to 5 s. Three 15 s runs at 18,000 reads/s each answered all 270,000 reads. Longer operation and client timeouts were not tested."],["Latency","Timed from the scheduled start of each read, so queue time counts. Percentiles use the upper edge of a 1 ms bin. Reads that were never sent have no latency and are left out."],["Models","Lightweight models with ten related values and staggered updates, not complete BACnet devices. A rolling buffer reserves 60 updates per controller. The largest set was 16,384 controllers."],["CPU","Process CPU time divided by elapsed time, queue time included. 100% is one core. The server and the driver share a 360% limit, chosen only to find saturation. Combined CPU is their sum divided by four. The raw host column stays in the CSV but is not charted, because some short samples undercounted."],["Memory","Summed peak memory of all server workers reached 75.3 MiB with 16,384 controllers. The load driver used about 11.6 MiB in spot checks. Memory page eviction stopped the first series after the four single-worker trials, so their swap columns are blank. Later runs limited swap reads and writes separately."],["Temperature","Tests stop at 68 °C or when memory runs low. One trial stopped at 68.2 °C and was repeated after cooling. The hottest completed trial reached 67.7 °C. The firmware reported no throttling after testing, but that does not rule out brief slowdowns."]],"rows":[{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":31.1163,"ram":41.7773,"driver":10.2446,"host":23.7325,"avail":232,"temp":48.312,"updates":16384,"overdue":0,"swap_out":465,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":4,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":1,"rps":5999.75,"cpu":115.2702,"ram":41.7773,"driver":31.2601,"host":33.1924,"avail":233,"temp":50.464,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":181.2481,"ram":41.7773,"driver":47.8053,"host":61.4947,"avail":232,"temp":53.692,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":84,"p50":1,"p95":2,"p99":6,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":1,"rps":13999.5,"cpu":236.1747,"ram":41.7773,"driver":49.8705,"host":73.5806,"avail":232,"temp":55.844,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":56000,"completed_window":55998,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":98,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17999,"cpu":282.9719,"ram":41.7773,"driver":58.7319,"host":90.5138,"avail":232,"temp":57.996,"updates":16452,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":108,"p50":1,"p95":2,"p99":4,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20310.5,"cpu":299.5636,"ram":41.7773,"driver":49.7969,"host":90.0635,"avail":240,"temp":59.072,"updates":17818,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81434,"completed_window":81242,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":61711,"late1000":0,"peak_queue":6811,"p50":167,"p95":316,"p99":332,"drain":0.3371,"elapsed":4.3371,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":20200,"cpu":299.6025,"ram":41.7773,"driver":49.5249,"host":89.6339,"avail":235,"temp":60.148,"updates":24370,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80991,"completed_window":80800,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113754,"late1000":58229,"peak_queue":39201,"p50":972,"p95":1847,"p99":1925,"drain":1.9479,"elapsed":5.9479,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":19952.25,"cpu":297.016,"ram":41.7773,"driver":50.0649,"host":90.6707,"avail":235,"temp":61.762,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80001,"completed_window":79809,"sent":139624,"completed":139624,"unsent":60376,"missing":0,"late100":136290,"late1000":106025,"peak_queue":120191,"p50":2072,"p95":4011,"p99":4176,"drain":3.0092,"elapsed":7.0092,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":20114.75,"cpu":299.4324,"ram":41.7773,"driver":50.864,"host":90.0301,"avail":236,"temp":62.3,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80651,"completed_window":80459,"sent":141024,"completed":141024,"unsent":58976,"missing":0,"late100":137721,"late1000":107501,"peak_queue":119541,"p50":2096,"p95":3981,"p99":4148,"drain":3.0092,"elapsed":7.0092,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":20171,"cpu":299.7784,"ram":41.7773,"driver":49.4438,"host":89.4001,"avail":237,"temp":63.376,"updates":24370,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80876,"completed_window":80684,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113792,"late1000":58483,"peak_queue":39318,"p50":975,"p95":1857,"p99":1934,"drain":1.9554,"elapsed":5.9554,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20259.5,"cpu":299.6151,"ram":41.7773,"driver":50.3617,"host":89.636,"avail":236,"temp":64.452,"updates":17818,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81230,"completed_window":81038,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62406,"late1000":0,"peak_queue":6964,"p50":173,"p95":328,"p99":342,"drain":0.3489,"elapsed":4.3489,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17999,"cpu":282.7994,"ram":41.7773,"driver":58.1719,"host":89.255,"avail":238,"temp":64.99,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":155,"p50":1,"p95":3,"p99":6,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":2,"rps":13999.25,"cpu":236.7718,"ram":41.7773,"driver":50.3131,"host":75.4944,"avail":240,"temp":65.528,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":55999,"completed_window":55997,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":51,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999,"cpu":180.6314,"ram":41.7773,"driver":49.1368,"host":60.7724,"avail":240,"temp":64.99,"updates":16588,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39996,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":32,"p50":1,"p95":1,"p99":2,"drain":0.0014,"elapsed":4.0014,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":2,"rps":5999.75,"cpu":113.6358,"ram":41.7773,"driver":31.0632,"host":46.3744,"avail":240,"temp":64.452,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":33.8577,"ram":41.7773,"driver":9.8955,"host":25.8997,"avail":236,"temp":62.3,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":4,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":41.8277,"ram":41.7773,"driver":12.7314,"host":5.5052,"avail":236,"temp":59.61,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":5,"p50":1,"p95":1,"p99":3,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":3,"rps":5999.75,"cpu":115.1091,"ram":41.7773,"driver":31.9787,"host":43.7351,"avail":236,"temp":60.148,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":18,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9998.5,"cpu":182.4859,"ram":41.7773,"driver":47.1917,"host":60.7558,"avail":236,"temp":62.838,"updates":16522,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39994,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":73,"p50":1,"p95":2,"p99":5,"drain":0.0013,"elapsed":4.0013,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":3,"rps":13999.25,"cpu":236.7834,"ram":41.7773,"driver":50.5613,"host":76.3265,"avail":237,"temp":64.452,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":55999,"completed_window":55997,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":34,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17999.25,"cpu":283.9394,"ram":41.7773,"driver":59.152,"host":90.225,"avail":237,"temp":66.066,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71997,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":53,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20121.5,"cpu":298.0641,"ram":41.7773,"driver":50.0855,"host":89.1611,"avail":236,"temp":67.142,"updates":18023,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80678,"completed_window":80486,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":63966,"late1000":0,"peak_queue":7515,"p50":187,"p95":358,"p99":380,"drain":0.3872,"elapsed":4.3872,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":20041.5,"cpu":298.7647,"ram":41.7773,"driver":50.9763,"host":90.0562,"avail":238,"temp":67.68,"updates":24576,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80358,"completed_window":80166,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113947,"late1000":59568,"peak_queue":39836,"p50":993,"p95":1891,"p99":1970,"drain":2.002,"elapsed":6.002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":20114.75,"cpu":299.1298,"ram":41.5898,"driver":51.6358,"host":90.2484,"avail":237,"temp":65.528,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80651,"completed_window":80459,"sent":141304,"completed":141304,"unsent":58696,"missing":0,"late100":137914,"late1000":107337,"peak_queue":119541,"p50":2104,"p95":3975,"p99":4142,"drain":3.0093,"elapsed":7.0093,"group":"load"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":29.305,"ram":42.3828,"driver":12.5817,"host":22.8051,"avail":235,"temp":58.534,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":175.7295,"ram":42.3828,"driver":48.5091,"host":61.0957,"avail":234,"temp":62.3,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":58,"p50":1,"p95":2,"p99":4,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17999,"cpu":280.5636,"ram":42.3828,"driver":60.1372,"host":90.1075,"avail":234,"temp":65.528,"updates":1101,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":137,"p50":1,"p95":1,"p99":4,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":1,"rps":19999,"cpu":295.7136,"ram":42.3828,"driver":55.5152,"host":90.6791,"avail":235,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79996,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":755,"p50":3,"p95":33,"p99":37,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20389,"cpu":299.6171,"ram":42.3828,"driver":51.4935,"host":90.1112,"avail":236,"temp":63.914,"updates":1188,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81747,"completed_window":81556,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":64923,"late1000":0,"peak_queue":6445,"p50":169,"p95":301,"p99":314,"drain":0.3183,"elapsed":4.3183,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":19774.75,"cpu":292.0614,"ram":42.3828,"driver":49.18,"host":89.4599,"avail":238,"temp":64.99,"updates":1665,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":79291,"completed_window":79099,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":115983,"late1000":63535,"peak_queue":40901,"p50":1065,"p95":1909,"p99":2029,"drain":2.0777,"elapsed":6.0777,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":20171,"cpu":298.2796,"ram":42.3828,"driver":52.8015,"host":90.4344,"avail":239,"temp":64.452,"updates":1623,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80876,"completed_window":80684,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":116101,"late1000":59062,"peak_queue":39318,"p50":986,"p95":1842,"p99":1916,"drain":1.9517,"elapsed":5.9517,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20158.25,"cpu":298.2031,"ram":42.3828,"driver":52.5464,"host":90.4028,"avail":239,"temp":64.99,"updates":1189,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80825,"completed_window":80633,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":70741,"late1000":0,"peak_queue":7369,"p50":201,"p95":347,"p99":365,"drain":0.3694,"elapsed":4.3694,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":2,"rps":19987.75,"cpu":296.5155,"ram":42.3828,"driver":53.5559,"host":90.3984,"avail":240,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79951,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":759,"p50":5,"p95":34,"p99":36,"drain":0.004,"elapsed":4.004,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17999,"cpu":282.4351,"ram":42.3828,"driver":59.7268,"host":90.5125,"avail":240,"temp":64.452,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":71999,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":581,"p50":1,"p95":14,"p99":29,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.5,"cpu":178.2929,"ram":42.3828,"driver":49.2025,"host":59.1737,"avail":239,"temp":62.3,"updates":1097,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":44,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":20.7848,"ram":42.3828,"driver":9.3009,"host":0.5446,"avail":239,"temp":62.3,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":3,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":24.7081,"ram":42.3828,"driver":11.3835,"host":0.3465,"avail":239,"temp":59.072,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":176.3055,"ram":42.3828,"driver":48.5142,"host":57.9802,"avail":239,"temp":62.3,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":34,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17999,"cpu":280.8865,"ram":42.3828,"driver":60.1608,"host":90.8911,"avail":239,"temp":65.528,"updates":1097,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":71999,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":102,"p50":1,"p95":1,"p99":4,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":3,"rps":19995.25,"cpu":295.7644,"ram":42.3828,"driver":54.7373,"host":90.6872,"avail":239,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79981,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":574,"p50":3,"p95":25,"p99":29,"drain":0.0022,"elapsed":4.0022,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20261,"cpu":298.5821,"ram":42.3828,"driver":51.6568,"host":89.7959,"avail":238,"temp":64.452,"updates":1196,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81236,"completed_window":81044,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":67233,"late1000":0,"peak_queue":6956,"p50":185,"p95":326,"p99":347,"drain":0.3548,"elapsed":4.3548,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":20190.5,"cpu":298.8397,"ram":42.3828,"driver":51.9094,"host":90.3997,"avail":239,"temp":64.99,"updates":1624,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80954,"completed_window":80762,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":115712,"late1000":58819,"peak_queue":39238,"p50":982,"p95":1832,"p99":1908,"drain":1.9413,"elapsed":5.9413,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":1,"rps":9999.8,"cpu":177.1726,"ram":42.2305,"driver":49.5182,"host":58.8301,"avail":237,"temp":63.376,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49999,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":42,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":1,"rps":17999.4,"cpu":280.5669,"ram":42.2305,"driver":59.7449,"host":89.9432,"avail":237,"temp":65.528,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":90000,"completed_window":89997,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":122,"p50":1,"p95":1,"p99":4,"drain":0.0001,"elapsed":5.0001,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":1,"rps":20501,"cpu":299.5324,"ram":42.2305,"driver":49.399,"host":89.925,"avail":237,"temp":64.99,"updates":4383,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102697,"completed_window":102505,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":89252,"late1000":0,"peak_queue":7497,"p50":200,"p95":348,"p99":363,"drain":0.3697,"elapsed":5.3697,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":2,"rps":20472.8,"cpu":298.8187,"ram":42.2305,"driver":50.901,"host":90.1869,"avail":239,"temp":65.528,"updates":4384,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102556,"completed_window":102364,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":89930,"late1000":0,"peak_queue":7637,"p50":206,"p95":355,"p99":372,"drain":0.3837,"elapsed":5.3837,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":2,"rps":17999.2,"cpu":281.6202,"ram":42.2305,"driver":59.2264,"host":89.8111,"avail":240,"temp":64.99,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":89999,"completed_window":89996,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":434,"p50":1,"p95":6,"p99":20,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":2,"rps":9999.8,"cpu":177.3175,"ram":42.2305,"driver":49.3793,"host":59.2654,"avail":240,"temp":63.376,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49999,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":33,"p50":1,"p95":1,"p99":1,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":3,"rps":9999.6,"cpu":177.8945,"ram":42.2305,"driver":47.6541,"host":61.3139,"avail":235,"temp":62.3,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49998,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":77,"p50":1,"p95":2,"p99":5,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":3,"rps":17999.4,"cpu":281.1222,"ram":42.2305,"driver":60.1312,"host":90.6129,"avail":235,"temp":66.604,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":90000,"completed_window":89997,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":128,"p50":1,"p95":1,"p99":4,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":3,"rps":20444.2,"cpu":299.4819,"ram":42.2305,"driver":49.4119,"host":90.0699,"avail":235,"temp":65.528,"updates":4423,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102413,"completed_window":102221,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":85902,"late1000":0,"peak_queue":7781,"p50":200,"p95":362,"p99":378,"drain":0.3839,"elapsed":5.3839,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":1,"rps":17999.8,"cpu":279.3629,"ram":42.6055,"driver":58.7264,"host":89.9242,"avail":235,"temp":64.452,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":270000,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1220,"p50":1,"p95":19,"p99":75,"drain":0.0001,"elapsed":15.0001,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":2,"rps":17999.8,"cpu":279.485,"ram":42.6055,"driver":58.6062,"host":90.5968,"avail":234,"temp":64.452,"updates":4105,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":269999,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":597,"p50":1,"p95":13,"p99":41,"drain":0.0002,"elapsed":15.0002,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":3,"rps":17999.7333,"cpu":279.8314,"ram":42.6055,"driver":58.6761,"host":90.1172,"avail":234,"temp":63.914,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":270000,"completed_window":269996,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":595,"p50":1,"p95":11,"p99":30,"drain":0.0002,"elapsed":15.0002,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":20855.25,"cpu":299.1199,"ram":41.6641,"driver":52.3705,"host":90.6776,"avail":237,"temp":65.528,"updates":1911,"overdue":0,"swap_out":1002,"swap_in":0,"offered":200000,"sent_window":83613,"completed_window":83421,"sent":146075,"completed":146075,"unsent":53925,"missing":0,"late100":142536,"late1000":110448,"peak_queue":116581,"p50":2044,"p95":3883,"p99":4047,"drain":3.0091,"elapsed":7.0091,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":20112,"cpu":296.0273,"ram":41.6641,"driver":51.4719,"host":90.8955,"avail":237,"temp":65.528,"updates":1924,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80640,"completed_window":80448,"sent":142953,"completed":142953,"unsent":57047,"missing":0,"late100":140759,"late1000":111840,"peak_queue":119552,"p50":2140,"p95":3950,"p99":4111,"drain":3.0094,"elapsed":7.0094,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":20614,"cpu":297.4371,"ram":41.6641,"driver":51.4875,"host":91.3548,"avail":237,"temp":66.604,"updates":1912,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":82648,"completed_window":82456,"sent":143724,"completed":143724,"unsent":56276,"missing":0,"late100":141243,"late1000":109352,"peak_queue":117546,"p50":2054,"p95":3933,"p99":4095,"drain":3.0094,"elapsed":7.0094,"group":"Refresh"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":172.1887,"ram":31.6992,"driver":48.2582,"host":59.9159,"avail":241,"temp":62.838,"updates":66,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":122,"p50":1,"p95":2,"p99":8,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20541.75,"cpu":288.5133,"ram":31.6992,"driver":48.6465,"host":88.8412,"avail":244,"temp":66.066,"updates":72,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":82359,"completed_window":82167,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":39310,"late1000":0,"peak_queue":5834,"p50":90,"p95":270,"p99":351,"drain":0.351,"elapsed":4.351,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20837.5,"cpu":299.2045,"ram":31.6992,"driver":50.1882,"host":89.4737,"avail":246,"temp":64.452,"updates":70,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":83541,"completed_window":83350,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":58564,"late1000":0,"peak_queue":4652,"p50":131,"p95":213,"p99":223,"drain":0.2289,"elapsed":4.2289,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.75,"cpu":172.7927,"ram":31.6992,"driver":49.8092,"host":57.9426,"avail":253,"temp":62.3,"updates":66,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":45,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.75,"cpu":171.3136,"ram":31.6992,"driver":49.4242,"host":56.528,"avail":253,"temp":63.914,"updates":67,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":30,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20294.5,"cpu":292.2406,"ram":31.6992,"driver":48.9935,"host":90.355,"avail":249,"temp":64.452,"updates":74,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81370,"completed_window":81178,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":57043,"late1000":0,"peak_queue":6823,"p50":128,"p95":334,"p99":353,"drain":0.3571,"elapsed":4.3571,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":173.9287,"ram":33.832,"driver":49.7802,"host":56.8528,"avail":252,"temp":62.3,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20948.25,"cpu":298.7278,"ram":33.832,"driver":51.0986,"host":90.2031,"avail":252,"temp":65.528,"updates":281,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":83985,"completed_window":83793,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":44235,"late1000":0,"peak_queue":4208,"p50":101,"p95":193,"p99":206,"drain":0.2114,"elapsed":4.2114,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20410.5,"cpu":294.3201,"ram":33.832,"driver":48.7384,"host":90.4177,"avail":251,"temp":64.452,"updates":291,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81833,"completed_window":81642,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":68103,"late1000":0,"peak_queue":6360,"p50":204,"p95":304,"p99":321,"drain":0.325,"elapsed":4.325,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.5,"cpu":174.4992,"ram":33.832,"driver":49.6224,"host":56.1533,"avail":252,"temp":62.3,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":30,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":172.6703,"ram":33.832,"driver":49.2836,"host":56.3268,"avail":252,"temp":63.376,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":35,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20685.75,"cpu":298.4153,"ram":33.832,"driver":51.1487,"host":89.7404,"avail":252,"temp":64.452,"updates":284,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":82935,"completed_window":82743,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62603,"late1000":0,"peak_queue":5258,"p50":145,"p95":242,"p99":262,"drain":0.2669,"elapsed":4.2669,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.75,"cpu":179.7747,"ram":75.3164,"driver":49.5869,"host":59.2933,"avail":208,"temp":62.3,"updates":4368,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":37,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20328,"cpu":297.9632,"ram":75.3164,"driver":50.0495,"host":89.4167,"avail":208,"temp":65.528,"updates":4752,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81503,"completed_window":81312,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":61110,"late1000":0,"peak_queue":6689,"p50":163,"p95":313,"p99":335,"drain":0.3434,"elapsed":4.3434,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20159.75,"cpu":299.5693,"ram":75.3164,"driver":50.0717,"host":90.0468,"avail":210,"temp":64.452,"updates":4752,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80830,"completed_window":80639,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":70979,"late1000":0,"peak_queue":7363,"p50":199,"p95":347,"p99":360,"drain":0.367,"elapsed":4.367,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9991.25,"cpu":179.9427,"ram":75.3164,"driver":48.1501,"host":61.0957,"avail":209,"temp":62.838,"updates":4370,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39965,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":66,"p50":1,"p95":1,"p99":4,"drain":0.003,"elapsed":4.003,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":179.4913,"ram":75.3164,"driver":49.351,"host":59.7773,"avail":207,"temp":62.3,"updates":4369,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":26,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":19981,"cpu":295.2593,"ram":75.3164,"driver":46.9936,"host":90.3556,"avail":207,"temp":65.528,"updates":4806,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80116,"completed_window":79924,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62034,"late1000":0,"peak_queue":8078,"p50":173,"p95":382,"p99":396,"drain":0.401,"elapsed":4.401,"group":"Size"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":1,"rps":20931.25,"cpu":298.7439,"ram":41.7734,"driver":51.5603,"host":90.0883,"avail":237,"temp":64.452,"updates":2607,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":83917,"completed_window":83725,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":196437,"late1000":164146,"peak_queue":116276,"p50":2775,"p95":5262,"p99":5483,"drain":5.5525,"elapsed":9.5525,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":2,"rps":20149.5,"cpu":292.8543,"ram":41.7734,"driver":50.2103,"host":90.6582,"avail":234,"temp":65.528,"updates":2689,"overdue":0,"swap_out":0,"swap_in":2,"offered":200000,"sent_window":80790,"completed_window":80598,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":197872,"late1000":165391,"peak_queue":119402,"p50":2926,"p95":5441,"p99":5714,"drain":5.8379,"elapsed":9.8379,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":3,"rps":20804.75,"cpu":296.1979,"ram":41.7734,"driver":50.9005,"host":90.5482,"avail":233,"temp":66.066,"updates":2649,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":83411,"completed_window":83219,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":197170,"late1000":164820,"peak_queue":116781,"p50":2802,"p95":5388,"p99":5611,"drain":5.6935,"elapsed":9.6935,"group":"Long queue"},{"n":4096,"cadence":1,"workers":1,"rate":1000,"seconds":3,"grace":2,"trial":1,"rps":999.6667,"cpu":26.5188,"ram":21.2305,"driver":6.9704,"host":3.7201,"avail":227,"temp":47.236,"updates":12288,"overdue":0,"offered":3000,"sent_window":3000,"completed_window":2999,"sent":3000,"completed":3000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":5,"p50":1,"p95":3,"p99":5,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":3000,"seconds":3,"grace":2,"trial":1,"rps":3000,"cpu":58.1013,"ram":21.2305,"driver":19.2706,"host":5.9296,"avail":227,"temp":47.774,"updates":12288,"overdue":0,"offered":9000,"sent_window":9000,"completed_window":9000,"sent":9000,"completed":9000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":23,"p50":1,"p95":5,"p99":6,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":6000,"seconds":3,"grace":2,"trial":1,"rps":5996.6667,"cpu":96.5745,"ram":21.2305,"driver":26.0816,"host":32.8901,"avail":227,"temp":49.388,"updates":12288,"overdue":0,"offered":18000,"sent_window":18000,"completed_window":17990,"sent":18000,"completed":18000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":98,"p50":2,"p95":9,"p99":14,"drain":0.0013,"elapsed":3.0013,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":12000,"seconds":3,"grace":2,"trial":1,"rps":6453.3333,"cpu":99.9657,"ram":21.2305,"driver":28.4825,"host":32.747,"avail":227,"temp":50.464,"updates":20480,"overdue":0,"offered":36000,"sent_window":19424,"completed_window":19360,"sent":32506,"completed":32506,"unsent":3494,"missing":0,"late100":31075,"late1000":18512,"peak_queue":16641,"p50":1162,"p95":2187,"p99":2278,"drain":2.0087,"elapsed":5.0087,"group":"One worker"}]};
+</script>
+<script>
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+if (!DATA || !Array.isArray(DATA.rows) || !DATA.rows.length) { $("empty").hidden = false; return; }
+$("report").hidden = false;
+
+/* ---------- helpers ---------- */
+function put(node, attrs, kids) {
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (k === "style") node.style.cssText = v;
+    else if (v !== null && v !== undefined && v !== false) node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined) node.append(kid);   // strings become text nodes
+  return node;
+}
+const h = (tag, attrs, ...kids) => put(document.createElement(tag), attrs, kids);
+const s = (tag, attrs, ...kids) => put(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, kids);
+const clear = (id, ...kids) => { const n = $(id); n.replaceChildren(...kids.flat()); return n; };
+const sw = color => h("span", { class: "sw", style: "background:" + color });
+
+const int = v => Math.round(v).toLocaleString("en-US");
+const dec = (v, d = 1) => v.toLocaleString("en-US", { maximumFractionDigits: d });
+const short = v => v >= 10000 ? dec(v / 1000) + "K" : int(v);
+const ms = v => v > 20000 ? "20 s or more" : v >= 1000 ? dec(v / 1000, 2) + " s" : v > 0 ? int(v) + " ms" : "N/A";
+const sec = v => v < .01 ? "under 0.01 s" : dec(v, 2) + " s";
+const plural = (v, word) => int(v) + " " + word + (Math.round(v) === 1 ? "" : "s");
+function pct(part, whole) {
+  if (!whole) return "N/A";
+  const p = 100 * part / whole;
+  if (p > 0 && p < .1) return "<0.1%";
+  if (p < 100 && p > 99.9) return ">99.9%";
+  return dec(p) + "%";
+}
+const median = a => {
+  const b = [...a].sort((x, y) => x - y), m = b.length >> 1;
+  return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+};
+const lo = (rows, k) => Math.min(...rows.map(r => r[k]));
+const hi = (rows, k) => Math.max(...rows.map(r => r[k]));
+function span(rows, k, unit) {
+  const a = lo(rows, k), b = hi(rows, k);
+  return (a === b ? dec(a) : dec(a) + " to " + dec(b)) + unit;
+}
+
+/* ---------- data: trials -> loads -> configurations ---------- */
+const rows = DATA.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "group" ? String(v) : Number(v)])));
+for(const row of rows) row.host=(row.cpu+row.driver)/4;
+const fields = Object.keys(rows[0]).filter(k => k !== "group");
+/* Group names in the CSV -> names on the page */
+const GROUPS = { load: "Fast updates", Refresh: "Slower updates", "15 s hold": "15 s burst", Size: "Controller count", "Long queue": "12 s queue limit", "One worker": "Single worker" };
+const configs = [];
+for (const r of rows) {
+  let c = configs.find(x => x.group === r.group && x.n === r.n && x.cadence === r.cadence && x.workers === r.workers);
+  if (!c) configs.push(c = { group: r.group, n: r.n, cadence: r.cadence, workers: r.workers, rows: [], loads: [] });
+  c.rows.push(r);
+}
+for (const c of configs) {
+  for (const rate of [...new Set(c.rows.map(r => r.rate))].sort((a, b) => a - b)) {
+    const trials = c.rows.filter(r => r.rate === rate);
+    const ranked = [...trials].sort((a, b) => a.rps - b.rps);
+    c.loads.push({
+      rate, trials,
+      med: Object.fromEntries(fields.map(k => [k, median(trials.map(r => r[k]))])),
+      pick: ranked[(ranked.length - 1) >> 1],      // one real trial, never a mix of three
+    });
+  }
+  c.name = `${int(c.n)} controllers, ${dec(c.cadence)} s updates, ${plural(c.workers, "worker")}`;
+  c.title = GROUPS[c.group] || c.group;
+  c.full = `${c.title}: ${c.name}`;
+}
+const main = configs.find(c => c.group === "Refresh" && c.n === 4096 && c.cadence === 15 && c.workers === 3)
+  || configs.find(c => c.group === "load") || configs[0];
+
+/* Where each scheduled read ended up. The four parts always add up to offered. */
+const fate = r => [
+  { name: "Answered during the burst", v: r.completed_window, color: "var(--in)" },
+  { name: "Answered after the burst, from the queue", v: r.completed - r.completed_window, color: "var(--after)" },
+  { name: "Sent, never answered (lost)", v: r.missing, color: "var(--lost)" },
+  { name: "Never sent", v: r.unsent, color: "var(--never)" },
+];
+const broken = rows.filter(r => r.offered - r.sent !== r.unsent || r.sent - r.completed !== r.missing
+  || r.completed_window > r.completed || r.completed_window > r.sent_window || r.sent_window > r.sent);
+
+/* ---------- tooltip ---------- */
+const tip = $("tip");
+function showTip(x, y, title, lines) {
+  tip.replaceChildren(h("h4", null, title), ...lines.map(l =>
+    h("div", null, h("i", { style: "background:" + (l.color || "transparent") }), h("b", null, l.value), h("span", null, l.label))));
+  const w = tip.offsetWidth, t = tip.offsetHeight;
+  const left = x + 16 + w > innerWidth - 8 ? x - w - 16 : x + 16;
+  tip.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + "px";
+  tip.style.top = Math.max(8, Math.min(y - t - 12, innerHeight - t - 8)) + "px";
+  tip.classList.add("on");
+}
+const hideTip = () => tip.classList.remove("on");
+addEventListener("scroll", hideTip, { passive: true });
+
+/* Segments fill p.v / whole of the width, so a bar is shorter when its parts add up to less than whole. */
+function bar(parts, whole, label) {
+  return h("span", { class: "bar", "aria-hidden": "true" }, parts.filter(p => p.v > 0).map(p =>
+    h("span", { class: "seg", style: `flex-grow:${p.v / whole};background:${p.color}` },
+      label && p.color === "var(--in)" && p.v / whole > .3 ? h("i", null, label) : null)));
+}
+
+/* ---------- the answer ---------- */
+const shortQueue=main;
+const longQueue=configs.find(c=>c.group==="Long queue");
+const state = { cfg: main, rate: main.loads.at(-1).rate, slots: [main, configs.find(c=>c.group==="load"), null, null], all: false };
+function drawHero() {
+  /* Kept pace: every trial answered at least 99% of its reads during the burst and all of them by the end. */
+  let kept = main.loads[0];
+  for (const l of main.loads) {
+    if (!l.trials.every(r => r.completed_window >= .99 * r.offered && !r.unsent && !r.missing)) break;
+    kept = l;
+  }
+  const over = main.loads.at(-1), long = longQueue.loads.at(-1);
+  const stat = (name, value, unit, note) => h("div", { class: "stat" }, h("dt", null, name),
+    h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
+  clear("stats",
+    stat("Highest tested load that kept pace", int(kept.rate), "reads/s",
+      `All ${kept.trials.length} trials answered every read, at least 99% of them during the ${dec(kept.med.seconds)} s burst.`),
+    stat("95th percentile latency", int(kept.med.p95), "ms",
+      `Median of ${plural(kept.trials.length, "trial")}. Latency starts at the scheduled time of each read.`),
+    stat("Reads never sent in overload", pct(over.med.unsent, over.med.offered), null,
+      `A median ${int(over.med.unsent)} of ${int(over.med.offered)} reads, at ${int(over.rate)} reads/s with a ${dec(over.med.grace)} s queue limit.`),
+    stat("95th percentile in overload", dec(long.med.p95 / 1000, 2), "s",
+      `At ${int(long.rate)} reads/s with a ${dec(long.med.grace)} s queue limit, all ${int(long.med.offered)} reads received replies.`));
+  if (broken.length) $("stats").after(h("p", { class: "sub bad" }, `Check the data: the counts do not add up in ${plural(broken.length, "trial")}.`));
+
+  const best = main.loads.reduce((a, b) => b.med.rps > a.med.rps ? b : a);
+  const highest = configs.flatMap(c => c.loads.map(l => ({ c, l }))).reduce((a, b) => a.l.med.rps >= b.l.med.rps ? a : b);
+  $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads. Bars show the trial with the median answered rate. `
+    + `The highest median here was ${int(best.med.rps)} reads/s, and ${int(highest.l.med.rps)} reads/s across all configurations.`;
+
+  const used = fate(main.loads[0].pick).filter((p, i) => main.loads.some(l => fate(l.pick)[i].v > 0));
+  const mark = kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
+  clear("fateLegend", used.map(p => h("span", null, sw(p.color), p.name)),
+    h("span", null, h("i", { class: "dash" }), `${int(mark)} reads, equal to ${int(kept.rate)} reads/s for ${dec(kept.med.seconds)} s`));
+  clear("rules", ticks.map(t => h("i", { style: left(t) })));
+  clear("mark", h("i", { style: left(mark) }));
+  clear("axis", ticks.map(t => h("span", { style: left(t) }, short(t))));
+}
+const scheduledMost = Math.max(...main.loads.map(l => l.pick.offered));
+function drawFate() {
+  clear("fate", main.loads.map(l => {
+    const r = l.pick, parts = fate(r);
+    const show = e => {
+      const b = e.currentTarget.getBoundingClientRect();
+      showTip(e.clientX || b.left + b.width / 2, e.clientY || b.top, `${int(l.rate)} reads/s offered, trial ${r.trial}`,
+        [...parts.map(p => ({ color: p.color, value: int(p.v), label: `${p.name}, ${pct(p.v, r.offered)}` })), { value: int(r.offered), label: "Scheduled in total" }]);
+    };
+    return h("button", {
+      type: "button", class: "row num", "aria-pressed": String(state.cfg === main && state.rate === l.rate),
+      "aria-label": `${int(l.rate)} reads per second offered, ${int(r.rps)} answered. ` + parts.map(p => `${p.name}: ${int(p.v)}`).join(". "),
+      onclick: () => follow(main, l.rate, true), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+    }, h("b", null, int(l.rate)), bar(parts, scheduledMost, pct(r.completed_window, r.offered)), h("b", null, int(r.rps)));
+  }));
+}
+
+/* ---------- one burst ---------- */
+function follow(cfg, rate, scroll) {
+  hideTip();
+  const from = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#fate, #loads") : null;
+  state.cfg = cfg;
+  state.rate = rate;
+  drawFate();
+  drawBurst();
+  if (from) { const again = from.querySelector('[aria-pressed="true"]'); if (again) again.focus({ preventScroll: true }); }
+  hideTip();
+  if (scroll) $("burst").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function stage(title, note, parts, whole) {
+  return h("div", { class: "stage" }, h("h3", null, title), h("p", null, note), bar(parts, whole),
+    h("div", { class: "parts num" + (parts.length === 3 ? " three" : "") }, parts.map(p =>
+      h("div", { class: "part" }, sw(p.color), h("div", null, h("b", null, int(p.v)), h("em", null, pct(p.v, whole)), h("span", null, p.name))))));
+}
+function drawBurst() {
+  const c = state.cfg, l = c.loads.find(x => x.rate === state.rate), r = l.pick, S = dec(r.seconds) + " s";
+  $("burstCfg").textContent = `${c.name}. After the burst, queued reads could still be sent for up to ${dec(r.grace)} s.`;
+  $("shortQueue").setAttribute("aria-pressed", String(c === shortQueue && l.rate === 50000));
+  $("longQueue").setAttribute("aria-pressed", String(c === longQueue));
+  $("back").hidden = c === main || c === longQueue;
+  const ladder = c === longQueue ? main : c;                 // the 12 s limit was tested at one load, so keep the full list
+  clear("loads", ladder.loads.map(x => h("button", { type: "button", "aria-pressed": String(x.rate === l.rate), onclick: () => follow(x.rate === l.rate ? c : ladder, x.rate) }, int(x.rate))));
+
+  const after = r.completed - r.completed_window, left = r.offered - r.completed_window;
+  let story = `${int(r.offered)} reads were scheduled in ${S}. `;
+  if (!left) story += "All were answered before the burst ended.";
+  else {
+    story += `${int(r.completed_window)} were answered in that time and ${int(after)} afterwards. `;
+    story += r.unsent ? `${int(r.unsent)} were still queued at the ${dec(r.grace)} s limit and were never sent. ` : r.missing ? "" : `The last answer came ${sec(r.drain)} after the burst. `;
+    story += r.missing ? `${int(r.missing)} were sent and never answered.` : r.unsent ? "Every read that was sent was answered." : "";
+  }
+  $("story").textContent = story.trim();
+  $("which").textContent = l.trials.length > 1
+    ? `Counts are from trial ${r.trial} of ${l.trials.length}, the trial with the median answered rate (${int(r.rps)} reads/s).`
+    : `Counts are from the only trial at this load, which answered ${int(r.rps)} reads/s.`;
+
+  clear("stages",
+    stage(`When the ${S} burst ended`, "Reads shown in gray could still be answered.", [
+      { name: "Answered during the burst", v: r.completed_window, color: "var(--in)" },
+      { name: "Sent, waiting for an answer", v: r.sent_window - r.completed_window, color: "var(--flight)" },
+      { name: "Still in the queue, not sent yet", v: r.offered - r.sent_window, color: "var(--wait)" },
+    ], r.offered),
+    stage("At the end of the trial", `Queued reads could still be sent for up to ${dec(r.grace)} s. The driver then waited up to 2 s for the remaining answers.`, fate(r), r.offered));
+
+  const fact = (name, value, note) => h("div", null, h("dt", null, name), h("dd", null, value, h("small", null, note)));
+  clear("facts",
+    fact("95% of answers within", ms(r.p95), `50% within ${ms(r.p50)}, 99% within ${ms(r.p99)}. Unsent reads are left out.`),
+    fact("Answers over 100 ms", int(r.late100), `${pct(r.late100, r.completed)} of answered reads, queue time included`),
+    fact("Answers over 1 s", int(r.late1000), `${pct(r.late1000, r.completed)} of answered reads, also counted in the 100 ms figure`),
+    fact("Longest queue", plural(r.peak_queue, "read"), `Reads due but unanswered at one moment. The trial ran ${sec(r.drain)} past the burst.`));
+}
+
+/* ---------- configuration picker ---------- */
+const COLORS = ["#1f5fc4", "#e8742c", "#0a9a80", "#8a4fd0"];
+const chosen = () => state.slots.map((c, i) => c && { c, color: COLORS[i] }).filter(Boolean);
+function toggle(c) {
+  const at = state.slots.indexOf(c), free = state.slots.indexOf(null);
+  if (at >= 0) { if (chosen().length > 1) state.slots[at] = null; }
+  else if (free >= 0) state.slots[free] = c;
+  drawPicker(); drawCharts(); drawTable();
+  const again = document.querySelector(`[data-cfg="${configs.indexOf(c)}"]`);
+  if (again) again.focus({ preventScroll: true });
+}
+function drawPicker() {
+  const used = chosen().length;
+  clear("groups", [...new Set(configs.map(c => c.group))].map(g => h("div", { class: "group" }, h("h3", null, GROUPS[g] || g),
+    h("div", { class: "opts" }, configs.filter(c => c.group === g).map(c => {
+      const slot = state.slots.indexOf(c), on = slot >= 0, first = c.loads[0].rate, last = c.loads.at(-1).rate;
+      return h("button", {
+        type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on),
+        "aria-disabled": on ? used === 1 && "true" : used === 4 && "true",
+        title: on && used === 1 ? "At least one configuration stays on" : !on && used === 4 ? "Four at most. Turn one off first." : null,
+        onclick: () => toggle(c),
+      }, h("span", { class: "sw", style: on ? "background:" + COLORS[slot] : "" }),
+      h("span", null, c.name, h("small", null, `${first === last ? int(first) : int(first) + " to " + int(last)} reads/s, ${span(c.rows, "seconds", " s")} bursts`)));
+    })))));
+  $("count").textContent = `${used} of ${configs.length} shown. Compare up to four at once.`;
+}
+
+/* ---------- charts ---------- */
+function niceTicks(max, want = 5) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / want, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find(m => m * p >= raw) * p, out = [];
+  for (let i = 0; i <= Math.ceil(max / step - 1e-9); i++) out.push(+(i * step).toPrecision(8));
+  return out;
+}
+function linear(max, fmt, want) { const t = niceTicks(max, want); return { ticks: t, fmt, at: v => v / t.at(-1) }; }
+function logTime(values) {
+  const a = Math.floor(Math.log10(Math.max(1, Math.min(...values)))), b = Math.max(a + 1, Math.ceil(Math.log10(Math.max(...values))));
+  const ticks = Array.from({ length: b - a + 1 }, (_, i) => 10 ** (a + i));
+  return { ticks, fmt: v => v >= 1000 ? int(v / 1000) + " s" : v + " ms", at: v => (Math.log10(Math.max(v, 10 ** a)) - a) / (b - a) };
+}
+function sizes(values) {
+  const v = [...new Set(values)].sort((a, b) => a - b), a = Math.log2(v[0]) - .5, b = Math.log2(v.at(-1)) + .5;
+  return { ticks: v, fmt: int, at: x => (Math.log2(x) - a) / (b - a) };
+}
+
+/* series: [{name, color, pts: [{x, y, lo, hi, ...}]}] */
+function plot(host, o) {
+  const W = Math.max(260, host.clientWidth), H = o.height || 310, L = 54, R = 16, T = 28, B = 50;
+  const X = v => L + o.x.at(v) * (W - L - R), Y = v => H - B - o.y.at(v) * (H - T - B);
+  const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": o.label + ". Use the arrow keys to read each point. The table below has the same numbers." });
+  for (const t of o.y.ticks) svg.append(
+    s("line", { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: t === o.y.ticks[0] ? "var(--axis)" : "var(--hair)" }),
+    s("text", { x: L - 9, y: Y(t) + 4, "text-anchor": "end" }, o.y.fmt(t)));
+  let edge = -99;
+  for (const t of o.x.ticks) {
+    const label = o.x.fmt(t), half = label.length * 3.9, x = Math.min(X(t), W - half);
+    if (x - half < edge + 8) continue;
+    svg.append(s("text", { x, y: H - B + 20, "text-anchor": "middle" }, label));
+    edge = x + half;
+  }
+  svg.append(s("text", { x: W - R, y: H - 6, "text-anchor": "end" }, o.xTitle));
+
+  if (o.ideal) {
+    const m = Math.min(o.x.ticks.at(-1), o.y.ticks.at(-1));
+    svg.append(s("line", { x1: X(0), y1: Y(0), x2: X(m), y2: Y(m), stroke: "var(--ink-3)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+  }
+  const pts = [], labels = [];
+  for (const q of o.series) {
+    const p = q.pts.filter(d => Number.isFinite(d.y) && Number.isFinite(d.x) && !(o.skipZero && d.y <= 0)).map(d => ({ ...d, q, px: X(d.x), py: Y(d.y) }));
+    if (!p.length) continue;
+    if (!o.dots && p.length > 1) svg.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    for (const d of p) {
+      if (d.hi > d.lo) svg.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
+      svg.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
+    }
+    pts.push(...p);
+    if (!q.quiet) labels.push(o.labelMax ? p.reduce((a, b) => b.y > a.y ? b : a) : p.at(-1));
+  }
+  const placed = [];
+  for (const d of labels) {                                   // skip a label that would sit on another; the tooltip has it
+    const text = o.value(d.y), half = text.length * 4.3, x = Math.max(L + half, Math.min(d.px, W - half - 2)), y = d.py - 12;
+    if (placed.some(b => Math.abs(b.x - x) < b.half + half + 4 && Math.abs(b.y - y) < 17)) continue;
+    placed.push({ x, y, half });
+    svg.append(s("text", { class: "val", x, y, "text-anchor": "middle" }, text));
+  }
+
+  const cross = s("line", { y1: T, y2: H - B, stroke: "var(--ink-3)", visibility: "hidden" }), rings = s("g");
+  svg.append(cross, rings);
+  const byX = o.mode === "x", stops = byX ? [...new Set(pts.map(d => d.x))].sort((a, b) => a - b).map(x => pts.filter(d => d.x === x)) : pts.map(d => [d]);
+  let at = -1;
+  function show(i, cx, cy) {
+    at = i;
+    const hit = stops[i], box = svg.getBoundingClientRect();
+    if (byX) { cross.setAttribute("x1", hit[0].px); cross.setAttribute("x2", hit[0].px); cross.setAttribute("visibility", "visible"); }
+    rings.replaceChildren(...hit.map(d => s("circle", { cx: d.px, cy: d.py, r: 7, fill: d.q.color, stroke: "#fff", "stroke-width": 2 })));
+    const t = o.tip(hit);
+    showTip(cx ?? box.left + hit[0].px, cy ?? box.top + hit[0].py, t.title, t.lines);
+  }
+  function off() { at = -1; cross.setAttribute("visibility", "hidden"); rings.replaceChildren(); hideTip(); }
+  function move(e) {
+    if (!stops.length) return;
+    const box = svg.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    let best = 0, d0 = Infinity;
+    stops.forEach((g, i) => { const d = byX ? Math.abs(g[0].px - x) : Math.hypot(g[0].px - x, g[0].py - y); if (d < d0) { d0 = d; best = i; } });
+    show(best, e.clientX, e.clientY);
+  }
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", off);
+  svg.addEventListener("blur", off);
+  svg.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (e.key === "Escape") off();
+    if (!step || !stops.length) return;
+    e.preventDefault();
+    show(at < 0 ? (step > 0 ? 0 : stops.length - 1) : Math.max(0, Math.min(stops.length - 1, at + step)));
+  });
+  host.replaceChildren(svg);
+}
+
+function figure(cls, title, note, keys) {
+  const host = h("div", { class: "plot" });
+  const node = h("figure", { class: cls }, h("figcaption", null, h("h3", null, title), h("p", null, note)),
+    h("div", { class: "key" }, keys.map(k => h("span", null, h("i", { style: "background:" + k.color }), k.name))), host);
+  return { node, host };
+}
+function drawCharts() {
+  hideTip();
+  const picked = chosen(), keys = picked.map(p => ({ name: p.c.full, color: p.color }));
+  const make = (xk, yk) => picked.map(({ c, color }) => ({ color, c, pts: c.loads.map(l => ({ x: xk === "rate" ? l.rate : l.med[xk], y: l.med[yk], lo: lo(l.trials, yk), hi: hi(l.trials, yk), l })) }));
+  const top = list => Math.max(0, ...list.flatMap(q => q.pts.map(p => p.hi)));
+  const farX = list => Math.max(...list.flatMap(q => q.pts.map(p => p.x)));
+  const jobs = [];
+  const add = (cls, title, note, k, opts) => { const f = figure(cls, title, note, k); jobs.push([f, opts]); return f.node; };
+
+  const rateTip = (value, extra) => hit => ({ title: int(hit[0].x) + " reads/s offered", lines: hit.flatMap(d => [
+    { color: d.q.color, value: value(d.y), label: d.q.c.full },
+    { value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi), label: "across " + plural(d.l.trials.length, "trial") },
+    ...(extra ? extra(d) : [])]) });
+
+  const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
+  const cpu = [["cpu", "Model server", "Percent of one core. Each worker can use up to 100%."],
+    ["driver", "Load driver", "Percent of one core, for the program that sends the reads."],
+    ["host", "Server and driver", "Percent of all four cores. Other programs are not included."]];
+  const cpuTop = Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
+  const p95 = P.flatMap(q => q.pts.flatMap(p => [p.lo, p.hi, p.y])).filter(v => v > 0);
+
+  const ramOf = c => c.loads.reduce((a, b) => b.med.ram > a.med.ram ? b : a);
+  const ramPts = c => { const l = ramOf(c); return [{ x: c.n, y: l.med.ram, lo: lo(l.trials, "ram"), hi: hi(l.trials, "ram"), l }]; };
+  const M = [...configs.filter(c => !state.slots.includes(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
+
+  clear("charts",
+    add("full", "Answered rate during the burst (reads/s)", "Points on the dashed line kept pace with the offered load. Points below it had reads waiting in the queue.", [...keys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
+      label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, labelMax: true, height: 380,
+      x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
+      tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
+    add("", "95% latency (log scale)", "95% of answers arrived within this time, counted from the scheduled time. Each gridline is 10 times the one below. Reads that were never sent are left out.", keys, {
+      label: "95th percentile latency against reads offered per second", series: P, mode: "x", skipZero: true,
+      x: linear(farX(P), short), y: p95.length ? logTime(p95) : linear(1, dec), value: ms, xTitle: "Offered load (reads/s)",
+      tip: rateTip(ms, d => [{ value: int(d.l.med.unsent), label: "reads never sent, left out (median)" }]) }),
+    add("", "Queue time after the burst (s)", "Time from the end of the burst to the end of the trial. Times at the queue limit can mean that the driver stopped with reads still unsent.", keys, {
+      label: "Queue time after the burst against reads offered per second", series: D, mode: "x",
+      x: linear(farX(D), short), y: linear(Math.max(.1, top(D)), v => dec(v, 2) + " s"), value: sec, xTitle: "Offered load (reads/s)",
+      tip: rateTip(sec, d => [{ value: int(d.l.med.unsent), label: "reads never sent (median)" }]) }),
+    cpu.map(([k, name, note]) => {
+      const q = make("rps", k);
+      return add("third", "CPU: " + name, note, keys, {
+        label: name + " CPU against reads answered per second", series: q, height: 290,
+        x: linear(farX(q), short, 4), y: linear(k === "host" ? 100 : cpuTop, v => dec(v) + "%", k === "host" ? 5 : 4), value: v => dec(v) + "%", xTitle: "Answered rate (reads/s)",
+        tip: ([d]) => ({ title: d.q.c.full, lines: [
+          { color: d.q.color, value: dec(d.y) + "%", label: k === "host" ? "of all four cores" : "of one core" },
+          { value: int(d.x), label: "reads/s answered" }, { value: int(d.l.rate), label: "reads/s offered" },
+          ...(k === "host" ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
+    }),
+    add("full", "Server memory by number of controllers (MiB)", "Peak memory of all server workers added together. Memory shared between workers can be counted more than once.", [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
+      label: "Server memory against number of controllers", series: M, dots: true, height: 320,
+      x: sizes(configs.map(c => c.n)), y: linear(top(M), dec), value: v => dec(v) + " MiB", xTitle: "Simulated controllers (log scale)",
+      tip: ([d]) => ({ title: d.q.c.full, lines: [
+        { color: d.q.color, value: dec(d.y) + " MiB", label: "summed peak memory, highest load median" },
+        { value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }] }) }));
+  $("charts").querySelectorAll("figure").forEach((n, i) => plot(jobs[i][0].host, jobs[i][1]));
+}
+
+/* ---------- table ---------- */
+const COLS = [
+  ["Answered rate", "reads/s in burst", m => int(m.rps)],
+  ["Never sent", "median (worst)", (m, t) => worst(m, t, "unsent")],
+  ["Lost", "median (worst)", (m, t) => worst(m, t, "missing")],
+  ["Scheduled", "reads", m => int(m.offered)],
+  ["Sent", "total reads", m => int(m.sent)],
+  ["Answered", "total reads", m => int(m.completed)],
+  ["50% latency", "from schedule", m => ms(m.p50)],
+  ["95% latency", "from schedule", m => ms(m.p95)],
+  ["99% latency", "from schedule", m => ms(m.p99)],
+  ["Over 100 ms", "reads", m => int(m.late100)],
+  ["Over 1 s", "reads", m => int(m.late1000)],
+  ["Longest queue", "reads", m => int(m.peak_queue)],
+  ["Queue time", "after burst", m => sec(m.drain)],
+  ["Server CPU", "of one core", m => dec(m.cpu) + "%"],
+  ["Driver CPU", "of one core", m => dec(m.driver) + "%"],
+  ["Combined CPU", "of four cores", m => dec(m.host) + "%"],
+  ["Memory", "server, MiB", m => dec(m.ram)],
+  ["Controller updates", "", m => int(m.updates)],
+  ["Late update steps", "", m => int(m.overdue)],
+  ["Hottest", "any trial", (m, t) => dec(hi(t, "temp")) + " °C"],
+  ["Trials", "", (m, t) => String(t.length)],
+];
+function worst(m, trials, k) {
+  const top = hi(trials, k), text = int(m[k]);
+  return h("span", { class: top ? "hit" : null }, text, top !== m[k] ? h("small", null, ` (${int(top)})`) : null);
+}
+function drawTable() {
+  const colors = new Map(chosen().map(p => [p.c, p.color]));
+  const list = state.all ? configs : [...colors.keys()];
+  $("tSel").setAttribute("aria-pressed", String(!state.all));
+  $("tAll").setAttribute("aria-pressed", String(state.all));
+  clear("table",
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Offered load", h("small", null, "reads/s")),
+      COLS.map(([a, b]) => h("th", { scope: "col" }, a, b ? h("small", null, b) : null)))),
+    list.map(c => h("tbody", null,
+      h("tr", { class: "cfg" }, h("th", { colspan: COLS.length + 1, scope: "colgroup" }, h("span", null, sw(colors.get(c) || "#b3bbc5"), `${c.full}, ${span(c.rows, "seconds", " s")} bursts, ${span(c.rows, "grace", " s")} queue limit`))),
+      c.loads.map(l => h("tr", { class: "d" },
+        h("th", { scope: "row" }, h("button", { type: "button", title: "Show this burst in detail", onclick: () => follow(c, l.rate, true) }, int(l.rate))),
+        COLS.map(col => h("td", null, col[2](l.med, l.trials))))))));
+  fades();
+}
+function fades() {
+  const n = $("scroll");
+  n.classList.toggle("l", n.scrollLeft > 2);
+  n.classList.toggle("r", n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+}
+
+/* ---------- method ---------- */
+function drawMethod() {
+  const list = (id, pairs) => clear(id, pairs.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b))));
+  list("limits", DATA.limits);
+  list("defs", [
+    ["Offered load", "Reads scheduled per second, whether or not the server keeps pace."],
+    ["Queue", "Each worker takes up to 64 reads at once. The rest wait in the driver until there is room."],
+    ["Queue limit", "How long the driver may keep sending queued reads after the burst. It then waits up to 2 s for the remaining answers."],
+    ["Answered rate", "Answers received during the burst, divided by its length. Later answers do not raise this rate."],
+    ["Answered", "All answers, including those that arrive after the burst."],
+    ["Never sent", "Scheduled minus sent. These reads were still queued when sending stopped."],
+    ["Lost", "Sent minus answered. The server was given the read, but no answer came back."],
+    ["Late", "Answered more than 100 ms or 1 s after the scheduled time. Reads never sent are not in these counts."],
+    ["Updates", "How often each simulated controller updates its values, such as every 15 s."],
+    ["CSV groups", Object.entries(GROUPS).map(([raw, name]) => `${raw} = ${name}`).join(", ") + "."],
+    ["Count check", broken.length ? `The counts do not add up in ${int(broken.length)} of ${plural(rows.length, "trial")}.` : `Scheduled, sent, answered, unsent and lost reads add up in all ${plural(rows.length, "trial")}.`],
+  ]);
+}
+
+/* ---------- start ---------- */
+$("shortQueue").addEventListener("click", () => follow(shortQueue, 50000));
+$("longQueue").addEventListener("click", () => follow(longQueue, 50000));
+$("back").addEventListener("click", () => follow(main, main.loads.at(-1).rate));
+$("tSel").addEventListener("click", () => { state.all = false; drawTable(); });
+$("tAll").addEventListener("click", () => { state.all = true; drawTable(); });
+$("scroll").addEventListener("scroll", fades, { passive: true });
+let width = innerWidth, frame = 0;
+addEventListener("resize", () => {
+  if (innerWidth === width) return;                          // a phone's address bar changes only the height
+  width = innerWidth;
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => { drawCharts(); fades(); });
+});
+drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
+})();
+</script>
+</body>
+</html>
