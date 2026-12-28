@@ -1,5 +1,8 @@
 # Measuring the simulator
 
+[View the ARM64 comparison and raw data](results/README.md) for runs on a
+four-core Linux host. The Raspberry Pi prototype is measured separately.
+
 Use an isolated Linux host with Python 3.10 or later, Linux 5.3 or later
 and the .NET 10 SDK. The harness needs only the Python standard library.
 Use a fresh output directory for every run. From the repository root run
@@ -65,6 +68,16 @@ separate logical CPUs with `taskset`. Each driver shares a core with its child.
 The groups run concurrently, with three 60-second trials per case. The two
 protocol groups finish first. Use a fresh directory each time. The Pi uses the
 serial procedure below.
+
+To check each raw operation against its summary and print a table of medians,
+run the following from the repository root. Use a new archive name. The
+report expects three complete trials per case. It includes only operation
+logs, resource measurements and summaries. Review the settings in each
+summary for local paths before sharing.
+
+```sh
+python3 -B benchmarks/report.py tmp/arm64 --archive tmp/measurements.zip
+```
 
 ## Sustained runs
 

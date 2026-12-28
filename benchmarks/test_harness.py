@@ -1,4 +1,6 @@
 import csv
+import gzip
+import json
 import os
 import sys
 import tempfile
@@ -10,10 +12,25 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import run
+from report import check_trial
 from workloads import OFFLINE, Read, fixture, offline_args
 
 
 class HarnessTests(unittest.TestCase):
+    def test_report_distinguishes_late_skipped_and_failed_slots(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            with gzip.open(folder / "operations.csv.gz", "wt") as stream:
+                stream.write("slot,outcome\n0,ok\n2,TimeoutError\n")
+            summary = dict(completed=True, scheduled=3, attempted=2, delivered=1,
+                           late=1, skipped=1, errors={"TimeoutError": 1}, missed_deadlines=3)
+            file = folder / "summary.json"
+            file.write_text(json.dumps(summary))
+            self.assertEqual(check_trial(folder), summary)
+            file.write_text(json.dumps(dict(summary, delivered=0)))
+            with self.assertRaisesRegex(ValueError, "delivery counters"):
+                check_trial(folder)
+
     def test_offline_process_checks_fresh_output(self):
         with tempfile.TemporaryDirectory() as d:
             for mode in OFFLINE:
