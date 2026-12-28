@@ -10,6 +10,12 @@ internal sealed class SimClock
     public int SpeedMultiplier { get; private set; } = 1;
     public double Elapsed { get; private set; }
     public void ResetElapsed() => Elapsed = 0;
+    // A batch sample has two independent clocks. Civil time can repeat at a DST transition.
+    internal void SetBatchTime(DateTime local, double elapsed)
+    {
+        Now = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        Elapsed = elapsed;
+    }
     public string ActiveSchedulePhase { get; set; } = "Continuous";
 
     public object View => new

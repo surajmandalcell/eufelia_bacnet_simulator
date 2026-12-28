@@ -7,7 +7,8 @@ readings come from the host computer.
 
 [Quick start](#quick-start) · [Interactive documentation](https://surajmandalcell.github.io/eufelia_bacnet_simulator/) ·
 [Fault Lab](#fault-lab) · [REST and SSE](#rest--sse-api) · [Protocol support](CONFORMANCE.md) ·
-[Docker](#docker) · [Raspberry Pi](#raspberry-pi-zero-2-w) · [Pi benchmark](#pi-zero-2-w-prototype-benchmark)
+[Offline simulation](#offline-simulation) · [Docker](#docker) · [Raspberry Pi](#raspberry-pi-zero-2-w) ·
+[Pi benchmark](#pi-zero-2-w-prototype-benchmark)
 
 ![YABE reading VAV-101 and plotting its simulated damper position](media/yabe_demo.gif)
 
@@ -87,6 +88,32 @@ Resume the clock to see physical changes.
 
 [CONFORMANCE.md](CONFORMANCE.md) lists the BACnet services, objects and properties
 that these controllers support, and what they do not.
+
+## Offline simulation
+
+The same executable can work entirely from local files. Try a hot day with
+full occupancy, then run a leap year at one-minute intervals. Neither command
+starts the BACnet or web server.
+
+```sh
+dotnet run -c Release --project src/Eufelia.BacnetSimulator -- offline scenario --weather hot --occupancy full --seed 42
+dotnet run -c Release --project src/Eufelia.BacnetSimulator -- offline year --year 2024 --seed 42
+```
+
+| Task | Command | Output |
+| --- | --- | --- |
+| [Play a CSV or Excel recording](replay.md) | `offline replay --input history.csv --speed 10` | Timestamped readings on a shared clock |
+| [Forecast the next day and week](learning.md) | `offline forecast --input history.csv --out future.json` | Hourly estimates, uncertainty and comparisons with three baselines |
+| [Build a synthetic site](learning.md) | `offline synthesize --input history.csv --out site.json` | A simulator template with numbered devices and a comparison report |
+| [Compare HVAC scenarios](scenario.md) | `offline scenario --weather hot --trace day.jsonl` | Two simulated days, one with normal weather and one with hot weather |
+| [Run or resume a year](scenario.md) | `offline year --year 2024 --checkpoint year.json` | Monthly totals and a restart file |
+
+For forecasting and synthesis, supply at least 28 days of history. Check the
+held-out errors before relying on an estimate. Keep raw recordings, forecasts
+and mapping files private because they can identify equipment.
+
+See the [Linux benchmark guide](benchmarks/README.md) to measure reads,
+simulation steps and offline jobs separately.
 
 ## Templates & Behaviors
 

@@ -3,10 +3,13 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Eufelia.Core.Protocol;
 using Eufelia.FieldNode;
+using Eufelia.FieldNode.Offline;
 using Eufelia.FieldNode.Runtime;
 using Eufelia.FieldNode.Templates;
 
 if (args is ["--help"] or ["-h"]) { Console.WriteLine(Options.Usage); return 0; }
+// Offline commands must always exit here, including on invalid input.
+if (args is ["offline", .. var commands]) return OfflineCommand.Run(commands);
 
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
