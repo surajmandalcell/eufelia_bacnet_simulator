@@ -13,6 +13,14 @@ Wait for GET http://127.0.0.1:8425/api/status HTTP 200. Use UDP 127.0.0.1:47808
 for discovery from a separate source port. Send a global Who-Is for routed devices.
 Resume with POST /api/clock {"speedMultiplier":1,"paused":false}. Stop with Ctrl+C.
 
+## Offline commands
+
+Run `eufelia-fieldnode offline --help` without starting either server.
+Use [replay.md](replay.md) for timed CSV and XLSX playback, [learning.md](learning.md)
+for forecasts and generated templates, and [scenario.md](scenario.md) for
+seeded HVAC comparisons and calendar years. [Benchmarks](benchmarks/README.md)
+use synthetic data and local loopback.
+
 ## Flags
 
 - -h, --help. Defaults: --bind 0.0.0.0 --port 47808 --status-http 8425.

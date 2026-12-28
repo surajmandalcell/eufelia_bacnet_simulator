@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Simulator>../../src/Eufelia.BacnetSimulator</Simulator>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile the internal engine directly, without changing the shipping assembly. -->
+    <Compile Include="$(Simulator)/**/*.cs"
+             Exclude="$(Simulator)/Program.cs;$(Simulator)/obj/**;$(Simulator)/bin/**" />
+    <ProjectReference Include="../../src/Eufelia.Bacnet/Eufelia.Bacnet.csproj" />
+  </ItemGroup>
+</Project>

@@ -51,7 +51,7 @@ internal sealed class CompiledSite
                     d.Id, d.Name, d.Network, d.Mac, options, d);
                 if (node.Device.ObjectCount != d.Points.Length) throw new ArgumentException("profile points missing");
                 Routes.Add((d.Network, d.Mac), node);
-                var station = _stations[i] = new(node, d, new(d.Name, samples));
+                var station = _stations[i] = new(node, d, new(d.Name, samples), template.Seed);
                 Stations.Add(d.Id, station);
                 foreach (var p in d.Points)
                 {
@@ -182,7 +182,7 @@ internal sealed class CompiledSite
             throw new ArgumentException($"{key}.initial: states count from 1, so give a whole number from 1 to {p.States}");
     }
 
-    internal sealed class Station(Controller node, DeviceTemplate definition, BehaviorContext context)
+    internal sealed class Station(Controller node, DeviceTemplate definition, BehaviorContext context, int? siteSeed = null)
     {
         public Controller Node => node;
         public DeviceTemplate Definition => definition;
@@ -208,7 +208,7 @@ internal sealed class CompiledSite
             var point = node.Device.FindByName(key)!;
             // Reuse the old program's allowance, but keep it installed and charged until compilation succeeds.
             int previous = _programs.TryGetValue(point, out var old) ? old.Compiler.NodeCount : 0;
-            var compiler = new BehaviorCompiler(context, point, freeNodes + previous);
+            var compiler = new BehaviorCompiler(context, point, freeNodes + previous, siteSeed, definition.Id);
             var executable = compiler.Compile(spec);
             _programs[point] = (compiler, executable);
             node.Scripted.Add(point);

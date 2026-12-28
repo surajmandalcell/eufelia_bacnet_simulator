@@ -5,10 +5,28 @@ using Eufelia.Core.Protocol;
 namespace Eufelia.FieldNode.Templates;
 
 internal sealed record SiteTemplate(string Id, string Name, DeviceTemplate[] Devices,
-    string Description = "", NetworkTemplate[]? Networks = null)
+    string Description = "", NetworkTemplate[]? Networks = null, int? Seed = null)
 {
     [JsonIgnore] public int PointCount => Devices.Sum(d => d.Points.Length);
     public object Summary(bool custom) => new { Id, Name, Description, deviceCount = Devices.Length, PointCount, custom };
+}
+
+// Counter-based samples keep unrelated devices and channels independent of evaluation order.
+internal static class SiteRandom
+{
+    public static double Sample(int seed, uint device, uint channel, long tick)
+    {
+        ulong key = ((ulong)(uint)seed << 32) | device;
+        return (Mix(Mix(Mix(key) + channel) + (ulong)tick) >> 11) * (1.0 / (1UL << 53));
+    }
+
+    private static ulong Mix(ulong x)
+    {
+        x += 0x9e3779b97f4a7c15UL;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9UL;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebUL;
+        return x ^ (x >> 31);
+    }
 }
 
 internal sealed record NetworkTemplate(ushort Number, string Name);

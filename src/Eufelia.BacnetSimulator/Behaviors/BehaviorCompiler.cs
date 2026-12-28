@@ -27,7 +27,8 @@ internal sealed class BehaviorContext(string device, Dictionary<string, Sample> 
     }
 }
 
-internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject point, int nodeLimit)
+internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject point, int nodeLimit,
+    int? siteSeed = null, uint deviceId = 0)
 {
     public string? Phase { get; private set; }
     public int NodeCount { get; private set; }
@@ -66,7 +67,14 @@ internal sealed class BehaviorCompiler(BehaviorContext context, BacnetObject poi
                 var min = Need(spec.Min, "min");
                 var max = Need(spec.Max, "max");
                 if (min > max) throw new ArgumentException("min exceeds max");
-                var rng = new Random(spec.Seed ?? 1);
+                // Mix once during compilation, including nested schedules. Export keeps the original seed.
+                int seed = spec.Seed ?? 1;
+                if (siteSeed is int site)
+                {
+                    uint channel = ((uint)point.Id.Type << 22) | point.Id.Instance;
+                    seed = (int)(SiteRandom.Sample(site, deviceId, channel, seed) * int.MaxValue);
+                }
+                var rng = new Random(seed);
                 if (spec.Kind == "diurnal")
                 {
                     if (spec.PeakHour is < 0 or >= 24 || spec.NoiseAmp < 0) throw new ArgumentException("invalid peakHour or noiseAmp");

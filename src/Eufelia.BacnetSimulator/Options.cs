@@ -17,6 +17,7 @@ internal sealed record Options
         Simulated BACnet/IP controllers on a real UDP port
 
         Usage: eufelia-fieldnode [options]
+               eufelia-fieldnode offline --help
 
         Site
           --template NAME|FILE     {string.Join(", ", Templates.Presets.Ids)},
