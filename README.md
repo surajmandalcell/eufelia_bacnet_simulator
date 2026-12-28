@@ -228,6 +228,15 @@ still control it with a suitable client.
 
 ## Docker
 
+For a local lab, run this from the repository root with Docker Compose.
+
+```sh
+docker compose up --build
+```
+
+Open the console at `http://127.0.0.1:8425/`. Both the web console and BACnet/IP
+ports are published on loopback. Press Ctrl+C to stop the simulator.
+
 On Linux, use host networking to receive BACnet broadcasts on an isolated LAN.
 
 ```sh

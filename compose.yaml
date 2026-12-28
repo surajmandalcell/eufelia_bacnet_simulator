@@ -1,0 +1,13 @@
+services:
+  simulator:
+    build:
+      context: .
+      dockerfile: packaging/docker/Dockerfile
+    ports:
+      - "127.0.0.1:47808:47808/udp"
+      - "127.0.0.1:8425:8425/tcp"
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
