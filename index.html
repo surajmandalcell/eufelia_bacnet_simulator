@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eufelia BACnet Simulator</title>
-<meta name="description" content="Try a simulated BACnet/IP lab with ten controllers. Explore faults, priority writes, REST and SSE, and build your local startup command.">
+<meta name="description" content="Run ten simulated BACnet/IP controllers locally. See the web console, watch a YABE session and look up faults, priority writes, REST and SSE.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="alternate" type="text/plain" href="./llms.txt">
 <style>
@@ -70,39 +70,24 @@
 
 .eu.dcp { background: #fff; font-family: Inter, -apple-system, 'Segoe UI', system-ui, sans-serif; } .eu .dc { height: 860px; display: flex; flex-direction: column; font-size: 14px; line-height: 21px; } .eu .dcp h1, .eu .dc h2 { margin: 0; }
 .eu .dh { position: relative; z-index: 6; display: flex; align-items: center; gap: 20px; height: 54px; padding: 0 20px 0 24px; flex: none; background: #fff; box-shadow: inset 0 -1px var(--line); } .eu .dl { display: flex; align-items: center; gap: 10px; white-space: nowrap; } .eu .dl b { font-size: 15px; letter-spacing: -.01em; } .eu .dl img { background: var(--navy); border-radius: 6px; padding: 2px; }
-.eu .dn1 { display: flex; gap: 2px; margin-left: 12px; } .eu .dn1 a { height: 30px; padding: 0 10px; border-radius: 7px; color: var(--soft); white-space: nowrap; } .eu .dn1 a:hover, .eu .dn1 a:focus-visible, .eu .dn2 button:hover, .eu .dn2 button:focus-visible { background: var(--hover); color: var(--ink); } .eu .dn1 a { font-weight: 500; } .eu .dn1 .on { color: var(--acc2); background: var(--acct); } .eu .two2 .ch3 .bdg { display: none; } .eu .two2 .ch3 .so { white-space: normal; min-height: 32px; } .eu .ch3 .so { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eu .dp { position: relative; flex: 1; min-height: 0; padding: 0 56px 56px; } .eu .dp section { padding-top: 60px; } .eu .dp section.bare { padding-top: 0; } .eu .dp h2 { font-size: 26px; line-height: 33px; font-weight: 650; letter-spacing: -.022em; } .eu .dp section > p { margin: 3px 0 18px; } .eu .hr { padding: 52px 0 34px; } .eu .hr h1 { margin: 0; font-size: 50px; line-height: 56px; font-weight: 680; letter-spacing: -.035em; } .eu .hr p { max-width: 62ch; margin: 12px 0 22px; font-size: 18px; line-height: 27px; color: #46505d; text-wrap: pretty; } .eu .hr .btn { height: 36px; padding: 0 16px; font-size: 14px; }
+.eu .dn1 { display: flex; gap: 2px; margin-left: 12px; } .eu .dn1 a { height: 30px; padding: 0 10px; border-radius: 7px; color: var(--soft); white-space: nowrap; } .eu .dn1 a:hover, .eu .dn1 a:focus-visible, .eu .dn2 button:hover, .eu .dn2 button:focus-visible { background: var(--hover); color: var(--ink); } .eu .dn1 a { font-weight: 500; } .eu .dn1 .on { color: var(--acc2); background: var(--acct); }.eu .dp { position: relative; flex: 1; min-height: 0; padding: 0 56px 56px; } .eu .dp section { padding-top: 60px; } .eu .dp section.bare { padding-top: 0; } .eu .dp h2 { font-size: 26px; line-height: 33px; font-weight: 650; letter-spacing: -.022em; } .eu .dp section > p { margin: 3px 0 18px; } .eu .hr { padding: 52px 0 34px; } .eu .hr h1 { margin: 0; font-size: 50px; line-height: 56px; font-weight: 680; letter-spacing: -.035em; } .eu .hr p { max-width: 62ch; margin: 12px 0 22px; font-size: 18px; line-height: 27px; color: #46505d; text-wrap: pretty; } .eu .hr .btn { height: 36px; padding: 0 16px; font-size: 14px; }
 .eu .fx { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 22px; } .eu .bdg { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; background: #eef1f5; color: #3d4652; } .eu .bdg.bad { background: var(--badt); color: var(--bad); } .eu .bdg.good { background: var(--goodt); color: var(--good); }
-
-/* the console window */
-.eu .cw3 { border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(20 30 50 / .13), 0 2px 4px rgb(20 30 50 / .05), 0 22px 56px rgb(20 30 50 / .15); font-size: 13px; line-height: 20px; } .eu .wb0 { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px; background: linear-gradient(#fafbfc, #f1f3f6); box-shadow: inset 0 -1px var(--line2); } .eu .lights { display: flex; gap: 8px; margin-right: 6px; } .eu .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .16); } .eu .lights i:nth-child(2) { background: #febc2e; } .eu .lights i:nth-child(3) { background: #28c840; }
-.eu .one .cw3-b { display: grid; grid-template-columns: 248px minmax(0, 1fr) 286px; height: 432px; } .eu .cw3-l { min-height: 0; background: #f7f8fa; box-shadow: inset -1px 0 var(--line); } .eu .cw3-m { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.eu .tr3s { padding: 6px 8px; } .eu .tr3s p { padding: 6px 8px 3px; font-size: 12px; color: var(--soft); font-weight: 600; } .eu .tr3 { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 9px !important; border-radius: 7px; } .eu .tr3:hover, .eu .tr3:focus-visible { background: #e9edf3; } .eu .tr3.on { background: #dbe7fa; } .eu .tr3 i { width: 8px; height: 8px; border-radius: 50%; background: #2c9a5b; flex: none; } .eu .tr3 i.b { background: #c93a30; } .eu .tr3 b { font-weight: 500; }
-.eu .ch3 { display: flex; align-items: center; gap: 10px; padding: 9px 14px 6px; } .eu .ch3 b, .eu .ch3 .so, .eu .in3 .g b, .eu .in3 .g .so { display: block; } .eu .ch3 b { font-size: 14px; } .eu .fbs { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 14px 11px; } .eu .fb { height: 27px; padding: 0 10px !important; border-radius: 6px; font-size: 12px; font-weight: 500; background: #fff; box-shadow: inset 0 0 0 1px var(--line2); transition: background-color .13s, color .13s; } .eu .fb:hover:not(:disabled), .eu .fb:focus-visible { background: var(--hover); } .eu .fb.on, .eu .fb.on:hover { background: var(--bad); color: #fff; box-shadow: none; } .eu .fb:disabled { color: #7f8895; background: #f6f7f9; box-shadow: inset 0 0 0 1px var(--line); }
-.eu .ob { flex: 1; min-height: 0; box-shadow: inset 0 1px var(--line); } .eu .ob-h, .eu .ob-r { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 56px 112px; gap: 12px; align-items: center; width: 100%; padding: 0 14px !important; } .eu .ob-h { position: sticky; top: 0; z-index: 2; height: 28px; background: #f7f8fa; box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); font-size: 12px; color: var(--soft); } .eu .ob-r { height: 30px; box-shadow: inset 0 -1px #eef0f4; } .eu .ob-r:hover, .eu .ob-r:focus-visible { background: #f6f8fb; } .eu .ob-r.on { background: var(--acct); } .eu .ob-r .nst.good { color: var(--soft); font-weight: 400; } .eu .ob-r .nst.idle { color: var(--acc2); } .eu .ob-r .nst.idle i { background: var(--acc); }
-.eu .in3 { padding: 12px 14px; box-shadow: inset 1px 0 var(--line); min-width: 0; } .eu .in3 .g { min-width: 0; } .eu .in3 strong { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; } .eu .in3-s { height: 44px; margin: 8px 0 10px; border-radius: 6px; background: #f5f7fa; overflow: hidden; }
-.eu .pa { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .eu .pa button { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; background: #f5f7fa; font-size: 12px; } .eu .pa button span { color: var(--soft); } .eu .pa button:hover, .eu .pa button:focus-visible { background: #e6ebf2; } .eu .pa .act { background: var(--acc); color: #fff; } .eu .pa .act span { color: #dbe7fb; } .eu .pa .act:hover { background: var(--acc2); } .eu .pa .on { box-shadow: inset 0 0 0 2px #7ea6e4; }
-.eu .oos { height: 140px; align-items: flex-start; padding-top: 4px; } .eu .wr { margin: 12px 0 6px; } .eu .wr .fld { flex: 1; width: 60px; } .eu .wr .btn { padding: 0 11px; }
-.eu .lgp { display: flex; flex-direction: column; min-width: 0; box-shadow: inset 0 1px var(--line2); background: #fbfcfd; } .eu .lgp-h { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 14px 0 8px; flex: none; box-shadow: inset 0 1px var(--line2), inset 0 -1px var(--line); } .eu .lgp-h button { height: 34px; padding: 0 9px; font-size: 12px; font-weight: 500; color: var(--soft); } .eu .lgp-h button:hover, .eu .lgp-h button:focus-visible { color: var(--ink); } .eu .lgp-h .on { color: var(--acc2); box-shadow: inset 0 -2px var(--acc); } .eu .lgp-b { height: 146px; overflow: hidden; padding: 6px 0; }
-.eu .wl { font-size: 12px; line-height: 18px; } .eu .wl > div { display: flex; align-items: center; gap: 14px; height: 22px; padding: 0 16px; white-space: nowrap; animation: eu-new 1.4s; } @keyframes eu-new { from { background: #e2ecfb; } } .eu .wl > div > span { color: #4a5462; } .eu .wl > div > span:nth-child(2):not(.g) { width: 32px; } .eu .wl b { min-width: 150px; font-weight: 600; } .eu .wl .x, .eu .wl .x span, .eu .wl .x b { color: var(--bad); } .eu .wl .w span:last-child { color: var(--warn); font-weight: 600; } .eu .wl p { padding: 4px 16px; }
 
 /* sections */
 .eu .cd { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; background: #f8f9fb; } .eu .cd + .cd { margin-top: 12px; } .eu .cd-h { display: flex; align-items: center; height: 36px; padding: 0 5px 0 14px; background: #fff; box-shadow: inset 0 -1px var(--line); font-size: 12px; color: var(--soft); } .eu .cd pre { padding: 13px 16px !important; font-size: 13px; line-height: 21px; white-space: pre; mask-image: none; } .eu .mono i { font-style: normal; } .eu .cm { color: #68717e; } .eu .c0 { font-weight: 600; } .eu .fl0 { color: #8a3ea8; } .eu .ky { color: #1a55b3; } .eu .ur { color: #14703f; }
 .eu .cpy { display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 9px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ink); transition: background-color .13s; } .eu .cpy:hover, .eu .cpy:focus-visible { background: var(--hover); } .eu .cpy span { min-width: 42px; } .eu .cpy.ok1 { color: var(--good); }
 .eu .qk { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; margin-top: 14px; align-items: start; } .eu .bl { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px 12px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); font-size: 13px; line-height: 20px; } .eu .bl > .so { margin-top: 5px; } .eu .bl-t { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .eu .op { padding: 6px 11px !important; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line2); } .eu .op b, .eu .op span { display: block; } .eu .op span { font-size: 12px; line-height: 16px; color: var(--soft); } .eu .op:hover, .eu .op:focus-visible { background: var(--hover); } .eu .op.on { background: var(--acct); box-shadow: inset 0 0 0 1.5px #8fb0e4; }
 .eu .bl-c { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-left: -8px; } .eu .ck { display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 8px !important; border-radius: 7px; white-space: nowrap; } .eu .bl > .ck { align-self: flex-start; margin-left: -8px; } .eu .ck:hover, .eu .ck:focus-visible { background: var(--hover); } .eu .ck i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px #aab4c2; color: transparent; } .eu .ck i .ic { stroke-width: 3; } .eu .ck[aria-pressed="true"] i { background: var(--acc); box-shadow: none; color: #fff; }
-.eu .fl3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .eu .fc3 { display: flex; flex-direction: column; padding: 14px 16px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); font-size: 13px; line-height: 19px; transition: background-color .15s; } .eu .fc3.on { background: #fdf7f6; box-shadow: 0 0 0 1px #ebc6c1; } .eu .fc3 > b { font-size: 14px; } .eu .fc3 p { margin-top: 3px; } .eu .fc3-v { margin: auto 0 10px; padding-top: 12px; } .eu .fc3-v span, .eu .fc3-v strong { display: block; } .eu .fc3-v strong { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.01em; } .eu .fc3 .btn { align-self: flex-start; }
 .eu .aps { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; } .eu .ap + .ap { box-shadow: inset 0 1px var(--line); } .eu .ap > button { display: flex; align-items: center; gap: 14px; width: 100%; height: 42px; padding: 0 14px; } .eu .ap > button:hover, .eu .ap > button:focus-visible { background: #f6f8fb; } .eu .ap > button b { width: 330px; font-size: 13px; } .eu .ap > button .ic { color: #7d8693; transition: transform .16s; } .eu .ap.on > button .ic { transform: rotate(180deg); } .eu .ap-b { padding: 4px 14px 14px; } .eu .GET, .eu .POST, .eu .PUT { width: 46px; height: 21px; border-radius: 5px; text-align: center; font: 600 11px/21px Inter, sans-serif; background: var(--goodt); color: var(--good); flex: none; } .eu .POST { background: var(--acct); color: var(--acc2); } .eu .PUT { background: var(--warnt); color: var(--warn); }
 .eu .cf3 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; margin-bottom: 12px; } .eu .cft { border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; font-size: 13px; line-height: 19px; } .eu .cft + .cft { margin-top: 20px; } .eu .cft > div { display: flex; align-items: center; gap: 10px; min-height: 35px; padding: 5px 14px; } .eu .cft > div + div { box-shadow: inset 0 1px var(--line); } .eu .cft-h { justify-content: space-between; background: #f7f8fa; } .eu .cft > div > .so:last-child { text-align: right; }
 .eu .sa { display: grid; grid-template-columns: 1.7fr 96px 1fr; align-items: stretch; } .eu .sa-n { padding: 14px 18px 18px; border-radius: 12px; background: #f1f7f3; box-shadow: inset 0 0 0 1px #cde3d5; } .eu .sa-n.live { background: #f5f7fa; box-shadow: inset 0 0 0 1px var(--line2); } .eu .sa-n h4 { margin-bottom: 12px; } .eu .sa-f { display: flex; align-items: center; } .eu .sa-f > div { flex: 1; padding: 12px 14px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 1px rgb(20 30 50 / .1), 0 1px 3px rgb(20 30 50 / .07); } .eu .sa-f b, .eu .sa-f div .so { display: block; } .eu .sa-a { width: 124px; display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--good); } .eu .sa-x { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--bad); font-size: 13px; }
 .eu .sar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 24px; } .eu .sar > div { display: flex; gap: 11px; font-size: 13px; line-height: 19px; } .eu .sar b, .eu .sar .so { display: block; } .eu .sar .ic { color: var(--acc); margin-top: 1px; }
 .eu .ag3 { flex: 1; min-height: 0; padding: 26px 56px 48px; animation: eu-in .2s; } .eu .ag3 .row { gap: 14px; margin-bottom: 12px; } .eu .ag3 pre { padding: 20px 24px !important; border-radius: 10px; background: #f8f9fb; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 21px; white-space: pre-wrap; } .eu .hd0 { font-weight: 600; color: var(--acc2); }
 
-.eu .fl3.rows { grid-template-columns: 1fr; gap: 0; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; } .eu .rows .fc3 { display: grid; grid-template-columns: 124px minmax(0, 1fr) minmax(0, 1fr) 176px 96px; gap: 14px; align-items: center; padding: 7px 14px; border-radius: 0; box-shadow: none; } .eu .rows .fc3 + .fc3 { box-shadow: inset 0 1px var(--line); } .eu .rows .fc3 > b { font-size: 13px; } .eu .rows .fc3 p { margin: 0; } .eu .rows .fc3-v { margin: 0; padding: 0; text-align: right; } .eu .rows .fc3-v strong { font-size: 14px; line-height: 19px; } .eu .rows .fc3 .btn { height: 27px; padding: 0 10px; font-size: 12px; align-self: center; justify-self: end; }
-@container eu (max-width: 1100px) { .eu .dp { padding: 0 32px 40px; } .eu .dh:has(.dn1) { flex-wrap: wrap; height: auto; padding-top: 11px; gap: 0 20px; } .eu .dn1 { order: 3; width: 100%; margin: 5px 0 6px -10px; } .eu .one .wr { flex-wrap: wrap; } .eu .one .wr .fld { flex: 1 1 100%; } .eu .one .cw3-b { grid-template-columns: 238px minmax(0, 1fr) 244px; } .eu .cw3 .ob-h, .eu .cw3 .ob-r { grid-template-columns: 40px minmax(0, 1fr) 84px 50px 98px; gap: 8px; } .eu .ob-r .nst { gap: 5px; } .eu .one .ch3 .so { white-space: normal; min-height: 32px; } .eu .fl3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eu .bl-c { grid-template-columns: 1fr 1fr; } .eu .sar { grid-template-columns: 1fr 1fr; }
-  .eu .hb { grid-template-columns: 168px minmax(0, 1fr); } .eu.dense .dp { padding: 0 20px 32px; } .eu .two2 .cw3-b { grid-template-columns: 312px minmax(0, 1fr); height: 506px; } .eu .two2 .cw3-o { grid-template-columns: minmax(0, 1fr) 270px; } .eu .rows .fc3 { grid-template-columns: 112px minmax(0, 1fr) 150px 92px; } .eu .rows .fc3 p.so { display: none; } .eu .wl > div { gap: 9px; padding: 0 12px; } .eu .wl b { min-width: 0; } .eu .ap > button b, .eu.dense .ap > button b { width: 270px; } }
-@container eu (max-width: 900px) { .eu .dc { height: 980px; } .eu .one .wr .fld { flex: 1; } .eu .hr { padding: 34px 0 26px; } .eu .hr h1 { font-size: 40px; line-height: 46px; } .eu .hb { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .eu .dn2 { flex-direction: row; padding: 7px 12px; box-shadow: inset 0 -1px var(--line); } .eu .dn2 .fx { display: none; } .eu .dn2 button { padding: 0 9px; }
-  .eu .one .cw3-b { grid-template-columns: 224px minmax(0, 1fr); grid-template-rows: 404px auto; height: auto; } .eu .one .in3 { grid-column: 1 / 3; box-shadow: inset 0 1px var(--line2); } .eu .one .pa { grid-template-columns: repeat(8, 1fr); } .eu .one .oos { height: 68px; } .eu .two2 .cw3-b { grid-template-columns: 290px minmax(0, 1fr); } .eu .qk, .eu .cf3 { grid-template-columns: minmax(0, 1fr); } .eu .bl-c { grid-template-columns: 1fr 1fr 1fr; } .eu .sa { grid-template-columns: 1fr; } .eu .sa-x { flex-direction: row; height: 52px; } .eu .wl b { min-width: 0; } .eu .two2 .wl > div > .g { min-width: 40px; } .eu .ap > button b, .eu.dense .ap > button b { width: 250px; } }
+@container eu (max-width: 1100px) { .eu .dp { padding: 0 32px 40px; } .eu .dh:has(.dn1) { flex-wrap: wrap; height: auto; padding-top: 11px; gap: 0 20px; } .eu .dn1 { order: 3; width: 100%; margin: 5px 0 6px -10px; } .eu .bl-c { grid-template-columns: 1fr 1fr; } .eu .sar { grid-template-columns: 1fr 1fr; }
+  .eu .hb { grid-template-columns: 168px minmax(0, 1fr); } .eu.dense .dp { padding: 0 20px 32px; } .eu .ap > button b, .eu.dense .ap > button b { width: 270px; } }
+@container eu (max-width: 900px) { .eu .dc { height: 980px; } .eu .hr { padding: 34px 0 26px; } .eu .hr h1 { font-size: 40px; line-height: 46px; } .eu .hb { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .eu .dn2 { flex-direction: row; padding: 7px 12px; box-shadow: inset 0 -1px var(--line); } .eu .dn2 .fx { display: none; } .eu .dn2 button { padding: 0 9px; }
+  .eu .qk, .eu .cf3 { grid-template-columns: minmax(0, 1fr); } .eu .bl-c { grid-template-columns: 1fr 1fr 1fr; } .eu .sa { grid-template-columns: 1fr; } .eu .sa-x { flex-direction: row; height: 52px; } .eu .ap > button b, .eu.dense .ap > button b { width: 250px; } }
 
 body{margin:0}
 .eu.dcp{border-radius:0;overflow:visible;box-shadow:none}
@@ -113,25 +98,12 @@ body{margin:0}
 .eu .dn1 a{line-height:30px;font-size:13px}
 .eu :is(a,button,input):focus-visible{box-shadow:inset 0 0 0 2px #5086d2}
 .eu section{scroll-margin-top:70px}
-.eu .lgp-b{overflow:auto}
 .eu pre.mono{white-space:pre-wrap;overflow-wrap:anywhere}
-.eu .in3 .pa button b{font:12px 'JetBrains Mono',monospace}
-.eu .ob-r b,.eu .tr3 b,.eu .in3 strong{font-family:'JetBrains Mono',monospace}
-.eu .in3 h4{font-size:12px;color:var(--soft);margin-bottom:4px}
-.eu .fc3 code{display:block;color:var(--soft);font-size:11px}
-.eu .rows .fc3{grid-template-columns:163px 1fr 1fr 176px 96px}
 .eu footer{margin-top:52px;border-top:1px solid var(--line);padding:18px 0;color:var(--soft)}
 @container eu (max-width:1250px){
 .eu .dh{height:auto;flex-wrap:wrap;padding:10px 18px 6px;gap:6px 14px}
 .eu .dn1{width:100%;order:4;margin:0;justify-content:center;flex-wrap:wrap}
 .eu section{scroll-margin-top:108px}
-}
-@container eu (max-width:1040px){
-.eu .rows .fc3{grid-template-columns:160px 1fr 145px 96px}
-.eu .rows .fc3 p.so{display:none}
-.eu .one .cw3-b{grid-template-columns:236px minmax(0,1fr);grid-template-rows:404px auto;height:auto}
-.eu .one .in3{grid-column:1/-1}
-.eu .one .pa{grid-template-columns:repeat(8,1fr)}
 }
 @container eu (max-width:760px){
 .eu .dp,.eu .ag3{padding:0 16px 32px}
@@ -148,34 +120,11 @@ body{margin:0}
 .eu .hr h1{font-size:36px;line-height:39px;max-width:16ch}
 .eu .hr p{font-size:16px;line-height:24px;margin:10px 0 16px}
 .eu .fx{margin-top:16px}
-.eu .one .cw3-b{display:block}
-.eu .cw3-l{max-height:182px}
-.eu .tr3{height:36px}
-.eu .ch3{flex-wrap:wrap}
-.eu .ch3 .g{flex:1 0 100%}
-.eu .one .ch3 .so{min-height:0}
-.eu .fb{height:34px}
-.eu .ob{flex:none;max-height:346px}
-.eu .cw3 :is(.ob-h,.ob-r){grid-template-columns:44px 1fr 85px 86px;gap:4px;padding:0 7px!important;font-size:11px}
-.eu .ob-r{height:38px}
-.eu .ob-r .el{white-space:normal;overflow-wrap:anywhere;line-height:14px}
-.eu .ob-r .nst{font-size:10px;white-space:normal;line-height:13px}
-.eu .ob :nth-child(4):is(span){display:none}
-.eu .one .pa{grid-template-columns:repeat(4,1fr)}
-.eu .lgp-h .sm{display:none}
-.eu .wl>div{flex-wrap:wrap;height:auto;gap:3px 9px;white-space:normal;padding:5px 10px;font-size:11px}
-.eu .wl>div>.g{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
 .eu .seg{flex-wrap:wrap}
 .eu #start>.seg{display:grid;grid-template-columns:1fr 1fr}
 .eu #start>.seg button{height:34px}
-.eu .cw3-l{scrollbar-color:#bac6d7 transparent}
-.eu .ob{scrollbar-color:#bac6d7 transparent}
 .eu .bl-c,.eu .sar{grid-template-columns:1fr 1fr}
 .eu .bl{padding:12px}
-.eu .rows .fc3{grid-template-columns:1fr auto;padding:14px;gap:8px}
-.eu .rows .fc3 :is(p,b){grid-column:1/-1;display:block}
-.eu .rows .fc3 p.so{display:block}
-.eu .rows .fc3-v{text-align:left}
 .eu .ap>button{height:auto;flex-wrap:wrap;gap:5px;padding:10px}
 .eu .ap>button b{width:auto;flex:1;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .eu .ap>button .so{order:4;flex-basis:100%;white-space:normal;font-size:12px}
@@ -193,20 +142,28 @@ body{margin:0}
 .eu .sar{grid-template-columns:1fr}
 }
 .eu .hr .row{flex-wrap:wrap;row-gap:8px}
-.eu .demo-b{position:relative}
-.eu .demo-v{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#eef1f5;padding:8px 0}
-.eu [data-demo=yabe] .demo-c,.eu [data-demo=console] .demo-v{visibility:hidden}
-@container eu (max-width:1040px){
-.eu .demo-v{position:static;height:auto;aspect-ratio:8/5;padding:0}
-.eu [data-demo=yabe] .demo-c,.eu [data-demo=console] .demo-v{display:none}
-}
-@container eu (max-width:580px){
-.eu [data-demo] .wb0{flex-wrap:wrap;height:auto;gap:7px 10px;padding:8px 10px}
-.eu [data-demo] .wb0 .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.eu .rec{max-width:1280px;margin:0 auto}
+.eu .demo-v{display:block;width:100%;height:auto;aspect-ratio:8/5;border-radius:10px;box-shadow:0 0 0 1px var(--line2)}
+.eu .rec figcaption{margin-top:10px;text-align:center;font-size:12px;line-height:16px;color:var(--soft)}
+.eu .dp #console{margin-top:42px;padding-top:18px}
+.eu .console-video{aspect-ratio:1440/920}
+.eu .ftw{border-radius:10px;box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.eu .ft{width:100%;border-collapse:collapse;font-size:13px;line-height:19px}
+.eu .ft :is(th,td){padding:9px 16px;text-align:left;vertical-align:baseline;font-weight:400}
+.eu .ft thead th{padding-block:7px;background:#f7f8fa;color:var(--soft);font-size:12px}
+.eu .ft tbody tr{border-top:1px solid var(--line)}
+.eu .ft tbody th{font-weight:600;white-space:nowrap}
+.eu .ft .mono{color:var(--soft);white-space:nowrap}
+@container eu (max-width:760px){
+.eu .ft thead{display:none}
+.eu .ft tbody tr{display:block;padding:11px 14px}
+.eu .ft tbody tr:first-child{border-top:0}
+.eu .ft tbody :is(th,td){display:block;padding:0}
+.eu .ft .mono{margin-bottom:4px}
 }
 @media(prefers-reduced-motion:reduce){.eu *{animation:none!important;transition:none!important}}
 
-.eu .wrap{flex-wrap:wrap}.eu .seg{height:auto}.eu .seg button{min-height:27px}.eu .tr3s{padding-bottom:8px}
+.eu .wrap{flex-wrap:wrap}.eu .seg{height:auto}.eu .seg button{min-height:27px}
 
 </style>
 </head>
@@ -320,9 +277,7 @@ SOFTWARE.
 <script>
 const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`
 const seg = (a, items, cur, cls = '', only = false) => `<div class="seg ${cls}" role="tablist">${items.map(([v, t, tip]) => `<button role="tab" aria-selected="${v === cur}" class="${v === cur ? 'on' : ''}" ${only && v !== cur ? 'disabled' : ''} data-a="${a}" data-v="${v}"${tip ? ` data-tip="${tip}"` : ''}>${t}</button>`).join('')}</div>`
-const sw = (a, on, label, v = '') => `<button class="sw" role="switch" aria-checked="${!!on}" aria-label="${label}" data-a="${a}" data-v="${v}"></button>`
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const nf = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function morph(a, b) {
@@ -341,9 +296,7 @@ function morph(a, b) {
   while (at) { const next = at.nextSibling; at.remove(); at = next }
 }
 
-const spark = (a, w, h, color, { fill = .12, min, max } = {}) => { const lo = min ?? Math.min(...a), hi = max ?? Math.max(...a), y = v => (h - 1.5 - (v - lo) / (hi - lo || 1) * (h - 3)).toFixed(1), p = a.map((v, i) => `${(i / (a.length - 1) * w).toFixed(1)} ${y(v)}`).join('L'); return `<svg class="spk" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="M${p}L${w} ${h}L0 ${h}Z" fill="${color}" opacity="${fill}"/><path d="M${p}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>` }
-const clockAt = t => { const q = 14 * 3600 + 21 * 60 + t; return `${String(q / 3600 | 0).padStart(2, '0')}:${String((q / 60 | 0) % 60).padStart(2, '0')}:${String(q % 60).padStart(2, '0')}` }
-function mount(id,state,view,on,{tick,every}) {
+function mount(id,state,view,on) {
   const el=document.getElementById(id)
   function draw(){
     const temp=document.createElement('template')
@@ -353,17 +306,10 @@ function mount(id,state,view,on,{tick,every}) {
   el.addEventListener('click', e=>{
     const b=e.target.closest('[data-a]')
     if(!b)return
-    on(b.dataset.a,b.dataset.v,state,b,e)
+    on(b.dataset.a,b.dataset.v,state)
     draw()
     if(b.dataset.a==='who')window.scrollTo(0,0)
   })
-  el.addEventListener('input', e=>{if(e.target.dataset.i) state.val=e.target.value})
-  el.addEventListener('keydown', e=>{if(e.key==='Enter'&&e.target.dataset.i)el.querySelector('[data-a=write]').click()})
-  setInterval(()=>{
-    if(document.hidden||state.who==='agent')return
-    tick(state)
-    draw()
-  },every)
   draw()
   return {draw,el}
 }
@@ -382,48 +328,6 @@ const FLT = [
   ['slow-controller', 'Slow controller', 'Replies take an extra 800 ms', 'Check the response time in the wire log', 1701, 'vav ahu fcu plant belimo'],
   ['malformed-reply', 'Malformed reply', 'Loopback clients receive a truncated packet', 'Look for dropped replies in the wire log', 8001, 'vav ahu fcu plant belimo'],
 ]
-const fName = k => FLT.find(f => f[0] === k)?.[1]
-
-// ---- the model: points with a priority array, and one step per second ----
-const now = p => p.pa ? p.pa.find(v => v != null) ?? p.def : p.v
-const slot = p => p.pa ? p.pa.findIndex(v => v != null) + 1 : 0
-const point = (role, o, n, u, v, hi = 100) => ({ role, o, n, u, v, hi, def: v, pa: /^.[OV]/.test(o) ? Array(16).fill(null) : null, oos: false, al: false, h: [] })
-const put = (p, v) => { if (!p.oos) p.v = v }, drive = (p, v) => { p.def = v }, to = (a, b, step) => a + clamp(b - a, -step, step), lag = (a, b, t) => a + (b - a) / t
-const vav = (sn, sp, ht, rh, pos, dm, vl, sa, occ, ld, fl, fs, cfm, co2) => [point('sn', 'AI1', sn, '°C', 23.2), point('rh', 'AI2', rh, '%', 49), point('pos', 'AI3', pos, '%', 48), point('sa', 'AI4', sa, '°C', 13), point('ld', 'AI5', ld, '%', 40), point('fl', 'AI6', fl, cfm ? 'cfm' : 'L/s', 170), ...(co2 ? [point('co2', 'AI7', co2, 'ppm', 760)] : []), point('out', 'AO1', dm, '%', 48), point('vl', 'AO2', vl, '%', 0), point('sp', 'AV1', sp, '°C', 23, 40), point('ht', 'AV2', ht, '°C', 20, 40), point('fs', 'AV3', fs, 'L/s', 172, 350), point('occ', 'BV1', occ, '', 1, 1)]
-const DELTA = ['ZoneTemp', 'CoolingSP', 'HeatingSP', 'ZoneRH', 'DamperPos', 'DamperCmd', 'ReheatCmd', 'SupplyTemp', 'Occupied', 'CoolingLoad', 'AirFlow', 'AirFlowSP']
-const controllers = () => [
-  [7001, 'AHU-01_PXC36', 'Siemens PXC36.1-E.D', 1, 'ahu', [point('sn', 'AI1', 'AHU01.SUP.TMP', '°C', 15.2), point('rt', 'AI2', 'AHU01.RET.TMP', '°C', 24), point('mx', 'AI3', 'AHU01.MIX.TMP', '°C', 26), point('ps', 'AI4', 'AHU01.DUCT.SP', 'Pa', 250), point('pos', 'AI5', 'AHU01.OA.POS', '%', 30), point('cp', 'AI6', 'AHU01.CLG.POS', '%', 40), point('hp', 'AI7', 'AHU01.HTG.POS', '%', 0), point('sf', 'AI8', 'AHU01.SF.FBK', '%', 60), point('out', 'AO1', 'AHU01.CLG.VLV', '%', 40), point('vl', 'AO2', 'AHU01.HTG.VLV', '%', 0), point('dm', 'AO3', 'AHU01.OA.DMP', '%', 30), point('fan', 'AO4', 'AHU01.SF.SPD', '%', 60), point('sp', 'AV1', 'AHU01.SUP.SP', '°C', 15, 40), point('occ', 'BV1', 'AHU01.OCC', '', 1, 1)]],
-  [5101, 'VAV-101_FEC2611', 'Johnson Controls FEC2611', 2, 'vav', vav('ZN-T', 'ZN-SP', 'HTG-SP', 'ZN-HUM', 'DPR-POS', 'DPR-O', 'HTG-VLV', 'SA-T', 'OCC-CMD', 'CLG-PCT', 'SA-F', 'SA-F-SP')],
-  [2401, 'VAV-102_ZN551', 'Automated Logic ZN551', 3, 'vav', vav('zone_temp', 'cool_stpt', 'heat_stpt', 'zone_rh', 'damper_pos', 'damper_cmd', 'reheat_out', 'sa_temp', 'occ_status', 'cool_pct', 'airflow', 'airflow_stpt')],
-  [3641, 'FCU-103_ECY303', 'Distech ECY-303', 4, 'fcu', [point('sn', 'AI1', 'SpaceTemp', '°C', 23.1), point('sa', 'AI2', 'SupplyAirTemp', '°C', 16.8), point('co2', 'AI3', 'Co2Level', 'ppm', 850), point('pos', 'AI4', 'OutdoorAirPos', '%', 30), point('out', 'AO1', 'ChwValveCmd', '%', 40), point('vl', 'AO2', 'HwValveCmd', '%', 0), point('fan', 'AO3', 'FanSpeedCmd', '%', 50), point('dm', 'AO4', 'OutdoorAirCmd', '%', 30), point('sp', 'AV1', 'EffCoolSp', '°C', 23, 40), point('ht', 'AV2', 'EffHeatSp', '°C', 20, 40), point('occ', 'BV1', 'SpaceOccupied', '', 1, 1)]],
-  [1701, 'VAV-104_PUB6438S', 'Honeywell PUB6438S', 5, 'vav', vav('SpaceTemp', 'SpaceTempSP', 'HeatSP', 'SpaceRH', 'DamperPos', 'DamperCmd', 'ReheatCmd', 'DischAirTemp', 'OccMode', 'CoolPct', 'FlowCFM', 'FlowSpLps', true)],
-  [4231, 'EV-01_Belimo', 'Belimo EV100', 6, 'belimo', [point('st', 'AI1', 'SupplyTemp', '°C', 7), point('rt', 'AI2', 'ReturnTemp', '°C', 13), point('pos', 'AI3', 'RelPos', '%', 55), point('fl', 'AI4', 'AbsFlow', 'L/s', 6.6), point('sn', 'AI5', 'DeltaT', 'K', 6), point('pw', 'AI6', 'PowerKw', 'kW', 158), point('out', 'AO1', 'ValveCmd', '%', 55), point('gl', 'AV1', 'GlycolPct', '%', 20, 40), point('sp', 'AV2', 'DeltaTManagerSp', 'K', 6, 40)]],
-  [1001, 'VAV-105_MPV7A', 'Schneider MP-V-7A', 7, 'vav', vav('RoomTemp', 'EffTempSp', 'HeatSp', 'RoomRH', 'DamperPos', 'DamperCmd', 'ReheatVlv', 'DischAirTemp', 'OccCmd', 'CoolPct', 'AirFlow', 'AirFlowSp', false, 'CO2Conc')],
-  [8001, 'RTR-01_eBMGR', 'Delta eBMGR, router', 0, 'plant', [point('sn', 'AI1', 'CHWS-Temp', '°C', 7.4), point('rt', 'AI2', 'CHWR-Temp', '°C', 15), point('pos', 'AI3', 'Tower-Damper-Pos', '%', 60), point('out', 'AO1', 'CHWP-Speed', '%', 68), point('by', 'AO2', 'Bypass-Valve', '%', 0), point('ch', 'AO3', 'Chiller-Capacity', '%', 62), point('dm', 'AO4', 'Tower-Damper', '%', 62), point('sp', 'AV1', 'CHWS-SP', '°C', 7, 40)]],
-  [8002, 'VAV-201_DAC606', 'Delta DAC-606', 11, 'vav', vav(...DELTA)], [8003, 'VAV-202_DAC606', 'Delta DAC-606', 12, 'vav', vav(...DELTA)],
-].map(([id, name, model, mac, kind, points], i) => ({ id, name, model, mac, kind, points, i, f: '', bias: 0, r: Object.fromEntries(points.map(p => [p.role, p])), x: { t: points[0].v + i * .06, air: 170, sat: 13, cmd: 55 } }))
-const STEP = {
-  vav({ r, x, i }, f) { const busy = now(r.occ) > 0, fight = f === 'fighting-coils'; put(r.ld, to(r.ld.v, fight ? 85 : clamp(40 + (r.sn.v - now(r.sp)) * 28, 0, 100), 5)); drive(r.fs, (busy ? 60 : 35) + 2.8 * r.ld.v); drive(r.out, clamp(now(r.fs) / 3.5, 0, 100)); put(r.pos, f === 'stuck-damper' ? 8 : to(r.pos.v, now(r.out), 9)); x.air = lag(x.air, 3.5 * r.pos.v, 3); put(r.fl, x.air * (r.fl.u === 'cfm' ? 2.11888 : 1)); drive(r.vl, fight ? 75 : clamp((Math.min(now(r.ht), now(r.sp) - .5) - r.sn.v) * 30, 0, 100)); x.sat = lag(x.sat, 13 + now(r.vl) * .22, 7); put(r.sa, x.sat); x.t += .12 * ((busy ? .7 : .4) + i * .006 - x.air * (x.t - x.sat) * .0004 - .08 * (x.t - 23)); put(r.rh, lag(r.rh.v, 60 - x.air / 15, 20)); if (r.co2) put(r.co2, lag(r.co2.v, 420 + (busy ? 60000 : 5000) / Math.max(40, x.air), 20)); return x.t },
-  ahu({ r, x }, f) { const fight = f === 'fighting-coils'; drive(r.out, fight ? 85 : clamp(40 + (r.sn.v - now(r.sp)) * 7, 0, 100)); drive(r.vl, fight ? 65 : 0); put(r.cp, to(r.cp.v, now(r.out), 8)); put(r.hp, to(r.hp.v, now(r.vl), 8)); put(r.pos, f === 'stuck-damper' ? 8 : to(r.pos.v, now(r.dm), 8)); put(r.sf, to(r.sf.v, now(r.fan), 8)); put(r.ps, lag(r.ps.v, r.sf.v * 4.2, 4)); put(r.mx, lag(r.mx.v, 24 + r.pos.v * .067, 6)); x.t = lag(x.t, r.mx.v - r.cp.v * .27 + r.hp.v * .2, 7); return x.t },
-  fcu({ r, x }, f) { const fight = f === 'fighting-coils', need = clamp(40 + (r.sn.v - now(r.sp)) * 25, 0, 100); drive(r.out, fight ? 85 : need); drive(r.vl, fight ? 65 : 0); drive(r.fan, 30 + need * .5); put(r.pos, f === 'stuck-damper' ? 8 : to(r.pos.v, now(r.dm), 8)); x.sat = lag(x.sat, 20 - now(r.out) * .08 + now(r.vl) * .2, 6); put(r.sa, x.sat); put(r.co2, lag(r.co2.v, 420 + 12900 / Math.max(8, r.pos.v), 14)); x.t += .12 * (.5 - now(r.fan) * (x.t - x.sat) * .0016 - .06 * (x.t - 23)); return x.t },
-  belimo({ r, x }, f) { x.cmd = clamp(x.cmd + (r.sn.v - now(r.sp)) * 1.2, 20, 100); drive(r.out, x.cmd); put(r.pos, to(r.pos.v, now(r.out), 6)); put(r.fl, lag(r.fl.v, .12 * r.pos.v, 4)); const cap = Math.max(.01, r.fl.v * (4.18 - .011 * now(r.gl))); put(r.rt, lag(r.rt.v, r.st.v + (22 - r.st.v) * (1 - Math.exp(-(f === 'low-delta-t' ? .65 : 14) / cap)), 6)); put(r.pw, cap * r.sn.v); return r.rt.v - r.st.v },
-  plant({ r, x }, f) { const d = clamp(55 + (r.sn.v - now(r.sp)) * 8, 0, 100); drive(r.out, 40 + d * .45); drive(r.by, Math.max(0, 35 - d)); drive(r.ch, d); drive(r.dm, now(r.ch)); put(r.pos, f === 'stuck-damper' ? 8 : to(r.pos.v, now(r.dm), 8)); x.t = lag(x.t, r.rt.v - now(r.ch) * (.05 + .001 * r.pos.v) * (1 - now(r.by) / 100), 9); return x.t },
-}
-const ALARM = { 'stuck-damper': ['pos'], 'sensor-drift': ['sn'], 'fighting-coils': ['out', 'vl'], 'override-locked': ['out'], 'out-of-service-frozen': ['sn'], 'low-delta-t': ['sn'] }
-const wire = (s, c, svc, what, bad) => { s.wire.unshift({ k: s.n = (s.n ?? 0) + 1, t: s.t, id: c?.id, svc, what, bad: bad ?? (c?.f === 'malformed-reply' ? 'Dropped, truncated' : ''), ms: (c?.f === 'slow-controller' ? 800 : 0) + 2 + (s.t * 7 + (c?.i ?? 0) * 3) % 6 }); s.wire.length = Math.min(s.wire.length, 40) }
-function simTick(s) { s.t++
-  for (const c of s.cs) { const f = c.f, sn = c.r.sn; c.bias = f === 'sensor-drift' ? Math.min(6, c.bias + .3) : 0
-    if (f === 'override-locked') c.r.out.pa[7] = 85
-    const v = STEP[c.kind](c, f); put(sn, v + c.bias + Math.sin(s.t * .9 + c.i) * .04)
-    for (const p of c.points) { p.al = !!ALARM[f]?.includes(p.role); p.h.push(now(p)); if (p.h.length > 60) p.h.shift() } }
-  const c = s.t % 2 ? s.cs[s.sel] : s.cs[(s.t / 2 | 0) % 10], q = c.points.slice(0, 3)
-  if (s.t % 17 === 0) wire(s, null, 'Who-Is', 'Broadcast, 10 replied with I-Am', ''); else if (s.t % 5 === 0) wire(s, c, 'COV notification', `${q[0].o} ${q[0].n} = ${show(q[0])}`); else wire(s, c, 'ReadPropertyMultiple', q.map(p => `${p.o} ${nf(now(p), 1)}`).join(', '))
-  s.sse.unshift({ k: s.t, t: s.t, cpu: 4.1 + Math.sin(s.t) * .8, own: 1.1 + Math.sin(s.t * 1.3) * .3, mem: 31.4 + Math.sin(s.t * .2) * .2, rx: 3 + s.t % 3 }); s.sse.length = Math.min(s.sse.length, 12) }
-const show = p => p.u ? `${nf(now(p), p.u === 'ppm' || p.u === 'Pa' || p.u === 'cfm' || p.u === 'L/s' && p.hi > 100 ? 0 : 1)} ${p.u}` : now(p) > 0 ? 'Active' : 'Inactive'
-const flag = p => p.oos ? ['warn', 'Out of service'] : p.al ? ['bad', 'In alarm'] : slot(p) ? ['idle', 'Overridden'] : ['good', 'Normal']
-const rest = (s, m, path, body) => { s.rest.unshift({ k: (s.rk = (s.rk ?? 0) + 1), t: s.t, m, path, body }); s.rest.length = Math.min(s.rest.length, 12) }
-function setFault(s, c, f) { const sn = c.r.sn, out = c.r.out, was = c.f; if (was === 'override-locked') out.pa[7] = c.saved ?? null; if (was === 'out-of-service-frozen') sn.oos = false; c.f = f; if (f === 'override-locked') c.saved = out.pa[7]; if (f === 'out-of-service-frozen') sn.oos = true; rest(s, 'POST', '/api/fault', `{"fault": "${f || 'none'}", "deviceId": ${c.id}}`) }
-
 // ---- commands and texts ----
 const API = [
   ['GET','/api/status','Alias for /api/health. Check for HTTP 200'], ['GET','/api/devices','Alias for /api/controllers. Read the controllers array'],
@@ -450,48 +354,44 @@ const code = (s, k, t, title) => `<div class="cd"><div class="cd-h"><span class=
 const ck = (a, v, on, t) => `<button class="ck" data-a="${a}" data-v="${v}" aria-pressed="${!!on}"><i>${ic('check', 12)}</i>${t}</button>`
 const badge = (t, c = '') => `<span class="bdg ${c}">${t}</span>`
 
-// ---- the lab console ----
-const treeRow = (s, c) => `<button class="tr3 ${s.sel === c.i ? 'on' : ''}" data-k="c${c.i}" data-a="ctl" data-v="${c.i}"${c.f ? ` title="${fName(c.f)}"` : ''}><i class="${c.f ? 'b' : ''}"></i><span class="g el">${c.name}</span><b class="${c.f ? 'tbad' : ''}">${show(c.points[c.kind === 'belimo' ? 4 : 0])}</b></button>`
-const treeOf = s => `<div class="tr3s"><p>Network 3000 · 8 controllers</p>${s.cs.slice(0, 8).map(c => treeRow(s, c)).join('')}<p>Network 3001 · Virtual MS/TP</p>${s.cs.slice(8).map(c => treeRow(s, c)).join('')}</div>`
-const faultBtns = (s, c) => `<div class="fbs" role="group" aria-label="Faults">${FLT.map(([k, n, see, , , kinds]) => { const can = kinds.split(' ').includes(c.kind); return `<button class="fb ${c.f === k ? 'on' : ''}" data-a="flt" data-v="${k}" aria-pressed="${c.f === k}" ${can ? '' : 'disabled'} title="${can ? see : 'This controller has no part for it'}">${n}</button>` }).join('')}</div>`
-const objects = (s, c) => `<div class="ob sc" data-k="o${c.i}"><div class="ob-h"><span>Object</span><span>Name</span><span class="r">Present value</span><span class="r">Priority</span><span>Status</span></div>${c.points.map((p, i) => { const [k, t] = flag(p); return `<button class="ob-r ${s.pt === i ? 'on' : ''}" data-k="p${p.o}" data-a="pt" data-v="${i}"><span class="mono so">${p.o}</span><span class="el">${p.n}</span><b class="r">${show(p)}</b><span class="r so">${p.pa ? slot(p) || 'Default' : ''}</span><span class="nst ${k}"><i></i>${t}</span></button>` }).join('')}</div>`
-const inspect = (s, c) => { const p = c.points[s.pt] ?? c.points[0], at = slot(p), can = p.pa || p.oos; return `<div class="in3" data-k="i${c.i}${p.o}"><div class="row"><span class="g"><b class="el">${p.n}</b><span class="so sm">${p.o}, ${p.pa ? 'commandable' : 'input'}</span></span><strong>${show(p)}</strong></div><div class="in3-s">${p.h.length > 1 ? spark(p.h, 240, 44, p.al ? '#b3261e' : '#1f5fc4', { min: Math.min(...p.h) - (p.hi === 1 ? .2 : 1), max: Math.max(...p.h) + (p.hi === 1 ? .2 : 1) }) : ''}</div>
-  ${p.pa ? `<h4>ASHRAE 135 Priority Array</h4><div class="pa" role="group" aria-label="Priority to write">${p.pa.map((v, i) => `<button class="${at === i + 1 ? 'act' : ''} ${s.pri === i + 1 ? 'on' : ''}" data-a="pri" data-v="${i + 1}" aria-pressed="${s.pri === i + 1}" title="Priority ${i + 1}${{ 1: ', manual life safety', 2: ', automatic life safety', 5: ', critical equipment', 6: ', minimum on/off', 8: ', manual operator' }[i + 1] ?? ''}"><span>${i + 1}</span><b>${v == null ? '-' : nf(v, v % 1 ? 1 : 0)}</b></button>`).join('')}</div>` : `<label class="row oos"><span class="g">Out_Of_Service<span class="so sm">Turn it on to write to this input</span></span>${sw('oos', p.oos, 'Out of service')}</label>`}
-  <div class="row wr"><label class="fld"><input data-i="val" value="${esc(s.val)}" inputmode="decimal" aria-label="New value" ${can ? '' : 'disabled'}><span class="so">${p.u}</span></label><button class="btn main" data-a="write" ${can ? '' : 'disabled'}>Write${p.pa ? ` at ${s.pri}` : ''}</button>${p.pa ? `<button class="btn" data-a="rel" ${p.pa[s.pri - 1] == null ? 'disabled' : ''}>Release</button>` : ''}</div><p class="sm ${s.err ? 'tbad' : 'so'}">${s.err || (p.pa ? at ? `Priority ${at} is in control.` : 'The program is in control.' : 'Read only while in service.')}</p></div>` }
-const wireRows = (s, n) => `<div class="wl mono">${s.wire.slice(0, n).map(w => `<div class="${w.bad ? 'x' : w.ms > 500 ? 'w' : ''}" data-k="w${w.k}"><span>${clockAt(w.t)}</span><span>${w.id ?? 'all'}</span><b>${w.svc}</b><span class="g el">${w.what}</span><span>${w.bad || `${w.ms} ms`}</span></div>`).join('')}</div>`
-const restRows = s => `<div class="wl mono">${s.rest.map(r => `<div data-k="r${r.k}"><span>${clockAt(r.t)}</span><i class="${r.m}">${r.m}</i><b>${r.path}</b><span class="g el">${esc(r.body)}</span><span>200</span></div>`).join('') || '<p class="so">Start a fault or write a value. The request appears here.</p>'}</div>`
-const sseRows = s => `<div class="wl mono">${s.sse.map(e => `<div data-k="e${e.k}"><span>${clockAt(e.t)}</span><span class="g el">data: {"cpu": {"totalPct": ${nf(e.cpu, 1)}, "processCpuPct": ${nf(e.own, 1)}}, "memory": {"usedPct": ${nf(e.mem, 1)}}, "network": {"bacnetRxPerSec": ${e.rx}}, …}</span></div>`).join('')}</div>`
-const LOGS = [['wire', 'BACnet wire'], ['rest', 'REST'], ['sse', 'SSE']]
-const logPane = (s, n) => `<div class="lgp"><div class="lgp-h" role="tablist">${LOGS.map(([k, t]) => `<button role="tab" aria-selected="${s.log === k}" class="${s.log === k ? 'on' : ''}" data-a="log" data-v="${k}">${t}</button>`).join('')}<span class="g"></span><span class="so sm">${{ wire: 'UDP 47808', rest: 'HTTP 8425', sse: '/api/telemetry/stream' }[s.log]}</span></div><div class="lgp-b">${s.log === 'wire' ? wireRows(s, n) : s.log === 'rest' ? restRows(s) : sseRows(s)}</div></div>`
-const bar = s => `<div class="wb0"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-  ${s.demo === 'yabe'
-    ? '<b class="g" data-k="dy"><a href="https://sourceforge.net/projects/yetanotherbacnetexplorer/" rel="noreferrer">Yet Another BACnet Explorer · 2.2.1</a></b>'
-    : `<b data-k="dc">Lab console</b><span class="g"></span>${badge('Simulated')}<span class="mono so">${clockAt(s.t)}</span>`}
-  ${seg('demo', [['yabe', 'YABE recording'], ['console', 'Eufelia console']], s.demo).replace('<div ', '<div data-k="ds" aria-label="Demo" ')}</div>`
-const headC = (s, c) => `<div class="ch3"><span class="g"><b>${c.name}</b><span class="so sm">Device ${c.id}, ${c.model}${c.mac ? `, MAC ${c.mac}` : ''}</span></span>${c.f ? badge(fName(c.f), 'bad') : badge('Healthy', 'good')}<button class="btn sm0" data-a="clear" ${c.f ? '' : 'disabled'}>Clear fault</button></div>`
-const console1 = s => { const c = s.cs[s.sel]; return `<div class="cw3 one" data-demo="${s.demo}">${bar(s)}<div class="demo-b"><div class="demo-c"><div class="cw3-b"><div class="sc cw3-l">${treeOf(s)}</div><div class="cw3-m">${headC(s, c)}${faultBtns(s, c)}${objects(s, c)}</div>${inspect(s, c)}</div>${logPane(s, 6)}</div><video class="demo-v" data-own data-k="yabe" poster="./yabe_poster.png" aria-label="Recorded YABE session" muted playsinline loop controls preload="metadata"${s.play && s.demo === 'yabe' ? ' autoplay' : ''}></video></div></div>` }
-// One video element for the whole visit: ticks skip it (data-own), and its position and pause state survive every switch.
-function yabeVideo(m, s) {
+// Recorded client session
+const recording = s => `<figure class="rec"><video class="demo-v" data-own data-k="yabe" width="1280" height="800" poster="./yabe_poster.png" aria-label="Recorded YABE session" muted playsinline loop controls preload="metadata"${s.play ? ' autoplay' : ''}></video><figcaption><a href="https://sourceforge.net/projects/yetanotherbacnetexplorer/" rel="noreferrer">YABE 2.2.1</a>, recorded session</figcaption></figure>`
+// Keep playback position and pause state when switching between Human and Agent.
+function bindRecording(m, s, selector, source) {
   let film
-  const shown = () => s.demo === 'yabe' && film?.isConnected
+  let resume = s.play
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && film.isConnected) {
+        if (resume) film.play().catch(() => {})
+      } else if (!film.paused) {
+        resume = true
+        film.pause()
+      }
+    }
+  })
   const sync = () => {
-    const slot = m.el.querySelector('.demo-v')
-    if (slot && !film) { film = slot; film.muted = true; film.src = './yabe_demo.mp4' }
+    const slot = m.el.querySelector(selector)
+    if (!slot) {
+      observer.disconnect()
+      film?.pause()
+      return
+    }
+    if (!film) {
+      film = slot
+      film.muted = true
+      film.src = source
+      film.addEventListener('play', () => { resume = true })
+      film.addEventListener('pause', () => {
+        const rect = film.getBoundingClientRect()
+        if (film.isConnected && rect.bottom > 0 && rect.top < innerHeight) resume = false
+      })
+    }
     else if (slot && slot !== film) slot.replaceWith(film)
-    if (!film) return
-    if (!shown()) film.pause()
-    else if (s.play && film.paused) film.play().catch(() => {})
+    observer.observe(film)
   }
-  m.el.addEventListener('click', () => { if (shown()) s.play = !film.paused }, true)
   m.el.addEventListener('click', e => {
-    const b = e.target.closest('[data-a]'), link = e.target.closest('a[href="#lab"]')
-    if (b?.dataset.a === 'demo') s.demo = b.dataset.v
-    else if (link || b?.dataset.a === 'lab' && b.getAttribute('aria-pressed') === 'true') s.demo = 'console'
-    else if (b?.dataset.a !== 'who') return
-    const y = b?.getBoundingClientRect().top
-    m.draw()
-    sync()
-    if (b?.dataset.a === 'lab') scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' })
+    if (e.target.closest('[data-a]')?.dataset.a === 'who') sync()
   })
   sync()
 }
@@ -510,7 +410,13 @@ const quick = s => {
     </div>${s.advanced ? builder(s) : ''}</div>`
 }
 const builder = s => `<div class="bl"><h4>CLI Command Builder</h4><span class="so sm">Building</span><div class="bl-t">${TPL.map(([v, n, d]) => `<button class="op ${s.tpl === v ? 'on' : ''}" data-a="tpl" data-v="${v}" aria-pressed="${s.tpl === v}"><b>${n}</b><span>${d}</span></button>`).join('')}</div><span class="so sm">Faults at the start</span><div class="bl-c">${s.tpl!==TPL[0][0]?'Select Lab to target the ten lab controllers.':FLT.map(([v, n]) => ck('sf', v, s.faults.includes(v), n)).join('')}</div><span class="so sm">Clock</span><div class="row wrap">${seg('speed', [['0', 'Stopped'], ['1', '1x'], ['10', '10x'], ['60', '60x'], ['300', '300x']], s.speed)}${ck('start', '', s.start, 'Start on 15 July, 14:00')}</div>${ck('local', '', s.local, 'Only this computer can connect')}</div>`
-const faultLab = (s, dense) => `<div class="fl3 ${dense ? 'rows' : ''}">${FLT.map(([k, n, see, how, id]) => { const c = s.cs.find(c => c.id === id), on = c.f === k, p = k === 'stuck-damper' ? c.r.pos : k === 'override-locked' || k === 'fighting-coils' ? c.r.out : c.r.sn, w = s.wire.find(w => w.id === id), val = k === 'slow-controller' ? on ? '800 ms late' : 'On time' : k === 'malformed-reply' ? on ? 'Dropped' : 'Replies' : show(p); return `<div class="fc3 ${on ? 'on' : ''}" data-k="${k}"><b>${n}<code>${k}</code></b><p>${see}.</p><p class="so">${how}.</p><div class="fc3-v"><span class="so sm el">${c.name.split('_')[0]}${k === 'slow-controller' || k === 'malformed-reply' ? '' : ' ' + p.n}</span><strong class="${on ? 'tbad' : ''}">${val}</strong></div><button class="btn ${on ? 'stop' : ''}" data-a="lab" data-v="${k}" aria-pressed="${on}">${on ? 'Clear fault' : 'Start fault'}</button></div>` }).join('')}</div>`
+const webConsole = () => `<figure class="rec">
+  <video class="demo-v console-video" data-own data-k="console-video" width="1440" height="920"
+    poster="./media/console_poster.jpg" aria-label="Windows simulator console showing a stuck damper on VAV-101 and its recovery"
+    muted playsinline loop controls preload="metadata"></video>
+  <figcaption>Recorded on Windows · <a href="./media/fleet_table.png" target="_blank" rel="noopener">Fleet table</a> · <a href="./media/damper_inspector.png" target="_blank" rel="noopener">Controller inspector</a></figcaption>
+</figure>`
+const faultRef = () => `<div class="ftw"><table class="ft"><thead><tr><th scope="col">Fault</th><th scope="col">Key</th><th scope="col">Symptom</th><th scope="col">Check</th></tr></thead><tbody>${FLT.map(([k, n, see, how]) => `<tr><th scope="row">${n}</th><td class="mono">${k}</td><td>${see}</td><td class="so">${how}</td></tr>`).join('')}</tbody></table></div>`
 const apis = s => `<div class="aps">${API.map(([m, p, d, b], i) => { const on = s.api === i; return `<div class="ap ${on ? 'on' : ''}" data-k="${p}"><button data-a="api" data-v="${i}" aria-expanded="${on}"><i class="${m}">${m}</i><b class="mono el">${p}</b><span class="so g el">${d}</span>${ic('chevron-down', 14)}</button>${on ? `<div class="ap-b">${code(s, 'curl', curl(s), 'curl')}${b && m === 'GET' ? `<div class="cd"><div class="cd-h"><span>Example reply, shortened</span></div><pre class="mono sc">${paint(b)}</pre></div>` : ''}</div>` : ''}</div>` }).join('')}</div>`
 const SVC = [['Who-Is, I-Am', 'Announces every controller at the start'], ['Who-Has, I-Have', 'By object name or identifier'], ['ReadProperty', 'All objects, with array indexes'], ['ReadPropertyMultiple', 'With ALL, REQUIRED and OPTIONAL'], ['WriteProperty', 'Priorities 1 to 16'], ['WritePropertyMultiple', 'Writes before the first error stay'], ['SubscribeCOV', 'Confirmed and unconfirmed'], ['ReadRange', 'The buffer of a Trend Log'], ['GetEventInformation, GetAlarmSummary, AcknowledgeAlarm', 'Alarms of the simulated faults'], ['TimeSynchronization, UTCTimeSynchronization', 'Shifts the clock of the controller'], ['DeviceCommunicationControl', 'Enable, disable, disable initiation'], ['ReinitializeDevice', 'Cold and warm start']]
 const OBJ = [['Device', 'Read only'], ['Analog, Binary and Multi-state Input', 'Read only, writable while Out_Of_Service'], ['Analog, Binary and Multi-state Output', 'Commandable'], ['Analog, Binary and Multi-state Value', 'Commandable by default. Templates can make values read only.'], ['Schedule, Trend Log', 'Read only'], ['Loop, Program', 'Read only, on the Delta router']]
@@ -519,36 +425,32 @@ const conf = () => { const t = (h, rows, icon, c) => `<div class="cft"><div clas
 const safe = () => `<div class="sa"><div class="sa-n"><h4>Isolated training network</h4><div class="sa-f"><div><b>Your BAS tool</b><span class="so sm">Eufelia, YABE, Niagara, scripts</span></div><span class="sa-a"><span>Reads and writes</span>${ic('arrow-right', 18)}</span><div class="me"><b>Eufelia BACnet Simulator</b><span class="so sm">UDP 47808, HTTP 8425</span></div></div></div><div class="sa-x">${ic('shield-off', 20)}<b>No route</b></div><div class="sa-n live"><h4>Live building network</h4><div class="sa-f"><div><b>Real controllers</b><span class="so sm">Keep real equipment on a separate network.</span></div></div></div></div>
   <div class="sar">${[['lock', 'No password', 'Quick Start defaults to loopback. Keep --bind 127.0.0.1 for local runs. The executable alone listens on 0.0.0.0. Use an isolated LAN for remote clients.'], ['shield-check', 'Writes check the host name', 'A request for an unknown name gets 403. Add your own with <span class="mono nw">--allowed-host</span>.'], ['unplug', 'Broken frames stay local', 'Malformed replies go only to the same computer.'], ['flask-conical', 'Repeatable CI runs', 'Set --start 2026-07-15T14:00 and --speed 0 to hold the simulation clock at a fixed time.']].map(([i, a, b]) => `<div>${ic(i, 18)}<span><b>${a}</b><span class="so">${b}</span></span></div>`).join('')}</div>`
 const agentView = s => `<div class="ag3 sc" data-k="ag"><div class="row"><h3 class="g">llms.txt</h3><span class="so">${nf(LLMS.length)} characters</span><a href="./llms.txt" download>Download</a>${copyB(s, 'llms')}</div><pre class="mono">${esc(LLMS).replace(/^(#.*)$/gm, '<i class="hd0">$1</i>')}</pre></div>`
-const SEC = [['start', 'Quick Start'], ['lab', 'Lab console'], ['fault', 'Fault Lab'], ['api', 'REST & SSE API'], ['conf', 'BACnet Conformance'], ['safe', 'Safety']]
+const SEC = [['start', 'Quick Start'], ['console', 'Web console'], ['fault', 'Fault Lab'], ['api', 'REST & SSE API'], ['conf', 'BACnet Conformance'], ['safe', 'Safety']]
 const navOf = s => SEC.map(([k,n])=>`<a href="#${k}">${n}</a>`).join("")
 const who = s => seg('who', [['human', `${ic('book-open', 14)}Human`], ['agent', `${ic('bot', 14)}Agent (llms.txt)`]], s.who)
 const top = (s, nav) => `<header class="dh"><span class="dl"><img src="./eufelia.svg" width="24" height="24" alt=""><b>Eufelia BACnet Simulator</b></span>${nav && s.who === 'human' ? `<nav class="dn1">${navOf(s)}</nav>` : ''}<span class="g"></span><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>${who(s)}</header>`
 const sect = (k, h, lead, body) => `<section id="${k}" data-sec="${k}"><h2>${h}</h2><p class="so">${lead}</p>${body}</section>`
 const FACTS = ['BACnet/IP', 'UDP 47808', 'HTTP 8425', 'Protocol revision 14', '.NET 10', '0 NuGet packages', 'MIT license'].map(t => badge(t)).join('')
-const rest4 = (s, dense) => sect('fault', 'Fault Lab', 'Eight faults. Start one here and it also runs in the lab console.', faultLab(s, dense)) + sect('api', 'REST & SSE API', 'Open a row for a curl command. Use POST /api/fault for faults and GET /api/telemetry/stream for events.', apis(s)) + sect('conf', 'BACnet Conformance', 'ASHRAE 135 services and object access in the simulated lab.', conf()) + sect('safe', 'Safety & Architecture', 'Writes change simulated points only. This preview runs in your browser and sends no BACnet packets.', safe())
-const QL = ['Quick Start', 'Run one command from the repository root with the .NET 10 SDK or Docker Compose.'], LL = ['Lab console', 'Pick a controller, start a fault, or write a value at a priority.']
+const rest4 = s => sect('fault', 'Fault Lab', 'Eight simulated faults. Start one with --fault on the command line or POST /api/fault.', faultRef()) + sect('api', 'REST & SSE API', 'Open a row for a curl command. Use POST /api/fault for faults and GET /api/telemetry/stream for events.', apis(s)) + sect('conf', 'BACnet Conformance', 'ASHRAE 135 services and object access in the simulated lab.', conf()) + sect('safe', 'Safety & Architecture', 'Writes change simulated points only. Run the simulator locally or on an isolated network.', safe())
+const QL = ['Quick Start', 'Run one command from the repository root with the .NET 10 SDK or Docker Compose.'], LL = ['Web console', 'After starting the simulator, open <a href="http://127.0.0.1:8425/" target="_blank" rel="noopener">127.0.0.1:8425</a> in your browser.']
 
 function docs(id, view) {
-  const cs = controllers(), s = { who: 'human', demo: 'yabe', play: !calm(), host: 'linux', advanced: false, tpl: TPL[0][0], faults: [], each: true, start: false, speed: '1', local: true, api: 9, at: id === 'dl1' ? '' : 'start', t: 0, cs, sel: 1, pt: 6, pri: 8, val: '50', err: '', log: 'wire', wire: [], rest: [], sse: [], done: null }
-  for (let i = 0; i < 90; i++) { if (i === 62) setFault(s, cs[1], 'stuck-damper'); simTick(s) } s.rest = []
-  const m = mount(id, s, view, (a, v, s, b, e) => { const c = s.cs[s.sel], p = c.points[s.pt] ?? c.points[0]; s.err = a === 'val' ? s.err : ''
+  const s = { who: 'human', play: !calm(), host: 'linux', advanced: false,
+    tpl: TPL[0][0], faults: [], each: true, start: false, speed: '1', local: true,
+    api: 9, done: null }
+  const m = mount(id, s, view, (a, v, s) => {
     if (a === 'copy') { const t = TEXTS[v](s), old = () => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); document.execCommand('copy'); x.remove() }; navigator.clipboard ? navigator.clipboard.writeText(t).catch(old) : old(); s.done = v; clearTimeout(s.tm); s.tm = setTimeout(() => { s.done = null; m.draw() }, 1400) }
     else if (a === 'options') s.advanced = !s.advanced
     else if(a==='tpl'){s.tpl=v;s.faults=[]}
     else if (a === 'sf') s.faults = s.faults.includes(v) ? s.faults.filter(x => x !== v) : [...s.faults, v]; else if (a === 'start' || a === 'local') s[a] = !s[a]; else if (a === 'api') s.api = s.api === +v ? -1 : +v
-    else if (a === 'ctl') { s.sel = +v; s.val="50"; s.pt = s.cs[+v].points.findIndex(p => p.role === 'out') } else if (a === 'pt') { s.pt = +v; s.val = nf(now(c.points[+v]), 1).replace(/,|\.0$/g, '') } else if (a === 'pri') s.pri = +v
-    else if (a === 'flt') { setFault(s, c, c.f === v ? '' : v); simTick(s) } else if (a === 'clear') { setFault(s, c, ''); simTick(s) }
-    else if (a === 'lab') { const c = s.cs.find(c => c.id === FLT.find(f => f[0] === v)[4]); setFault(s, c, c.f === v ? '' : v); s.sel = c.i; s.pt = c.points.findIndex(p => ALARM[v]?.includes(p.role)); if (s.pt < 0) s.pt = 0; simTick(s) }
-    else if (a === 'write' || a === 'enter') { const n = s.val.trim() === '' ? NaN : +s.val; if (!(n >= 0 && n <= p.hi) && !(p.oos && Number.isFinite(n))) s.err = `Enter a number from 0 to ${p.hi}.`; else { if (p.pa) p.pa[s.pri - 1] = n; else p.v = n; wire(s, c, 'WriteProperty', `${p.o} ${p.n} = ${n}${p.pa ? `, priority ${s.pri}` : ''}`); rest(s, 'POST', '/api/write', `{"deviceId": ${c.id}, "pointName": "${p.n}", "value": ${n}${p.pa ? `, "priority": ${s.pri}` : ''}}`); p.h.push(now(p)); if(p.h.length>60)p.h.shift() } }
-    else if (a === 'rel') { p.pa[s.pri - 1] = null; p.h.push(now(p)); if(p.h.length>60)p.h.shift(); wire(s, c, 'WriteProperty', `${p.o} ${p.n} = null, priority ${s.pri}`); rest(s, 'POST', '/api/write', `{"deviceId": ${c.id}, "pointName": "${p.n}", "value": null, "priority": ${s.pri}}`) }
-    else if (a === 'oos') { p.oos = !p.oos; rest(s, 'POST', '/api/out-of-service', `{"deviceId": ${c.id}, "pointName": "${p.n}", "outOfService": ${p.oos}}`) }
-    else if (['who', 'host', 'tpl', 'speed', 'val', 'log'].includes(a)) s[a] = v
-  }, { tick: simTick, every: 1000 })
-  yabeVideo(m, s)
+    else if (['who', 'host', 'speed'].includes(a)) s[a] = v
+  })
+  bindRecording(m, s, '#lab video', './yabe_demo.mp4')
+  bindRecording(m, s, '#console video', './media/simulator_console.mp4')
   return m
 }
 docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a><a class="btn" href="./benchmark.html">Pi benchmark</a></div><div class="fx">${FACTS}</div></div>
-  <section id="lab" data-sec="lab" class="bare">${console1(s)}</section>${sect('start', ...QL, quick(s))}${rest4(s,true)}<footer>MIT license · Copyright (c) 2026 Suraj Mandal</footer></div>`}</div>`)
+  <section id="lab" data-sec="lab" class="bare">${recording(s)}</section>${sect('start', ...QL, quick(s))}${sect('console', ...LL, webConsole())}${rest4(s)}<footer>MIT license · Copyright (c) 2026 Suraj Mandal</footer></div>`}</div>`)
 }
 
 </script>
