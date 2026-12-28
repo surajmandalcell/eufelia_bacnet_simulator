@@ -193,6 +193,17 @@ body{margin:0}
 .eu .sar{grid-template-columns:1fr}
 }
 .eu .hr .row{flex-wrap:wrap;row-gap:8px}
+.eu .demo-b{position:relative}
+.eu .demo-v{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#eef1f5;padding:8px 0}
+.eu [data-demo=yabe] .demo-c,.eu [data-demo=console] .demo-v{visibility:hidden}
+@container eu (max-width:1040px){
+.eu .demo-v{position:static;height:auto;aspect-ratio:8/5;padding:0}
+.eu [data-demo=yabe] .demo-c,.eu [data-demo=console] .demo-v{display:none}
+}
+@container eu (max-width:580px){
+.eu [data-demo] .wb0{flex-wrap:wrap;height:auto;gap:7px 10px;padding:8px 10px}
+.eu [data-demo] .wb0 .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}
+}
 @media(prefers-reduced-motion:reduce){.eu *{animation:none!important;transition:none!important}}
 
 .eu .wrap{flex-wrap:wrap}.eu .seg{height:auto}.eu .seg button{min-height:27px}.eu .tr3s{padding-bottom:8px}
@@ -358,7 +369,7 @@ function mount(id,state,view,on,{tick,every}) {
 }
 
 {
-const HOSTS = [['pi', 'Pi Zero 2 W'], ['nix', 'Linux & macOS'], ['win', 'Windows'], ['dock', 'Docker']]
+const HOSTS = [['linux', 'Linux'], ['mac', 'macOS'], ['win', 'Windows'], ['dock', 'Docker']]
 const TPL = [['lab-10-vendors', 'Lab', '10 controllers, 186 points'], ['office-3floor-50', 'Office', '50 controllers, 615 points'], ['campus-250', 'Campus', '250 controllers, 3,075 points'], ['scale:500', 'Load test', '500 controllers']]
 // key, name, what you see, how to find it, a controller that supports it, kinds that support it
 const FLT = [
@@ -424,16 +435,15 @@ const flagsOf = s => [s.tpl !== TPL[0][0] && `--template ${s.tpl}`, ...s.faults.
 function command(s) {
   const flags = flagsOf(s)
   const args = flags.join(' ')
-  if(s.host==='pi')return `# 64-bit Raspberry Pi OS. Replace student@pi.local.
-dotnet publish src/Eufelia.BacnetSimulator -c Release -r linux-arm64 --self-contained true -p:PublishSingleFile=true -o tmp/pi
-scp tmp/pi/eufelia-fieldnode student@pi.local:
-ssh student@pi.local 'chmod +x eufelia-fieldnode && ./eufelia-fieldnode${args?' '+args:''}'`
-  if(s.host==='dock')return `docker build -f packaging/docker/Dockerfile -t eufelia_bacnet_simulator .
-docker run --rm ${s.local?'-p 127.0.0.1:47808:47808/udp -p 127.0.0.1:8425:8425':'--network host'} eufelia_bacnet_simulator${flags.filter(f=>!f.startsWith('--bind')).map(f=>' '+f).join('')}`
+  if (s.host === 'dock') {
+    if (!s.local) return ('docker build -f packaging/docker/Dockerfile -t eufelia_bacnet_simulator . && docker run --rm --network host eufelia_bacnet_simulator ' + args).trim()
+    const options = flags.filter(f => !f.startsWith('--bind')).join(' ')
+    return options ? 'docker compose run --build --rm --service-ports simulator ' + options : 'docker compose up --build'
+  }
   return 'dotnet run --project '+(s.host==='win'?'src\\Eufelia.BacnetSimulator':'src/Eufelia.BacnetSimulator')+' -c Release'+(args?' -- '+args:'')
 }
 const curl = s => { const [m, p, , b] = API[s.api] ?? API[0]; if(p.endsWith('/validate'))return "curl -fsS http://127.0.0.1:8425/api/templates/current | curl -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8425/api/templates/validate"; return m === 'GET' ? `curl ${p.includes('stream') ? '-N ' : ''}http://127.0.0.1:8425${p}` : `curl ${m === 'PUT' ? '-X PUT ' : ''}http://127.0.0.1:8425${p.replace('{id}', '5101').replace('{name}', 'ZN-T')} \\\n  -H 'Content-Type: application/json' \\\n  -d '${b}'` }
-const HEALTH = s => (s.host==='pi'?'ssh student@pi.local ':s.host==='win'?'curl.exe ':'curl ')+(s.host==='pi'?'curl ':'')+'http://127.0.0.1:8425/api/status', TEXTS = { cmd: command, llms: () => LLMS, curl, health: HEALTH }
+const HEALTH = s => (s.host === 'win' ? 'curl.exe ' : 'curl ') + 'http://127.0.0.1:8425/api/status', TEXTS = { cmd: command, llms: () => LLMS, curl, health: HEALTH }
 const paint = t => esc(t).replace(/^(\s*#.*)$/gm, '<i class="cm">$1</i>').replace(/^(dotnet|curl|\.\/\S+)/gm, '<i class="c0">$1</i>').replace(/(^|\s)(--?[a-zA-Z][\w-]*)/g, '$1<i class="fl0">$2</i>').replace(/(&quot;[\w@$-]+&quot;)(\s*:)/g, '<i class="ky">$1</i>$2').replace(/(https?:\/\/[^\s<&']+)/g, '<i class="ur">$1</i>')
 const copyB = (s, k, t = 'Copy') => `<button class="cpy ${s.done === k ? 'ok1' : ''}" data-a="copy" data-v="${k}">${ic(s.done === k ? 'check' : 'copy', 14)}<span>${s.done === k ? 'Copied' : t}</span></button>`
 const code = (s, k, t, title) => `<div class="cd"><div class="cd-h"><span class="g el">${title}</span>${copyB(s, k)}</div><pre class="mono sc">${paint(t)}</pre></div>`
@@ -453,13 +463,53 @@ const restRows = s => `<div class="wl mono">${s.rest.map(r => `<div data-k="r${r
 const sseRows = s => `<div class="wl mono">${s.sse.map(e => `<div data-k="e${e.k}"><span>${clockAt(e.t)}</span><span class="g el">data: {"cpu": {"totalPct": ${nf(e.cpu, 1)}, "processCpuPct": ${nf(e.own, 1)}}, "memory": {"usedPct": ${nf(e.mem, 1)}}, "network": {"bacnetRxPerSec": ${e.rx}}, …}</span></div>`).join('')}</div>`
 const LOGS = [['wire', 'BACnet wire'], ['rest', 'REST'], ['sse', 'SSE']]
 const logPane = (s, n) => `<div class="lgp"><div class="lgp-h" role="tablist">${LOGS.map(([k, t]) => `<button role="tab" aria-selected="${s.log === k}" class="${s.log === k ? 'on' : ''}" data-a="log" data-v="${k}">${t}</button>`).join('')}<span class="g"></span><span class="so sm">${{ wire: 'UDP 47808', rest: 'HTTP 8425', sse: '/api/telemetry/stream' }[s.log]}</span></div><div class="lgp-b">${s.log === 'wire' ? wireRows(s, n) : s.log === 'rest' ? restRows(s) : sseRows(s)}</div></div>`
-const bar = s => `<div class="wb0"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><b>Lab console</b><span class="g"></span>${badge('Simulated')}<span class="mono so">${clockAt(s.t)}</span></div>`
+const bar = s => `<div class="wb0"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+  ${s.demo === 'yabe'
+    ? '<b class="g" data-k="dy"><a href="https://sourceforge.net/projects/yetanotherbacnetexplorer/" rel="noreferrer">Yet Another BACnet Explorer · 2.2.1</a></b>'
+    : `<b data-k="dc">Lab console</b><span class="g"></span>${badge('Simulated')}<span class="mono so">${clockAt(s.t)}</span>`}
+  ${seg('demo', [['yabe', 'YABE recording'], ['console', 'Eufelia console']], s.demo).replace('<div ', '<div data-k="ds" aria-label="Demo" ')}</div>`
 const headC = (s, c) => `<div class="ch3"><span class="g"><b>${c.name}</b><span class="so sm">Device ${c.id}, ${c.model}${c.mac ? `, MAC ${c.mac}` : ''}</span></span>${c.f ? badge(fName(c.f), 'bad') : badge('Healthy', 'good')}<button class="btn sm0" data-a="clear" ${c.f ? '' : 'disabled'}>Clear fault</button></div>`
-const console1 = s => { const c = s.cs[s.sel]; return `<div class="cw3 one">${bar(s)}<div class="cw3-b"><div class="sc cw3-l">${treeOf(s)}</div><div class="cw3-m">${headC(s, c)}${faultBtns(s, c)}${objects(s, c)}</div>${inspect(s, c)}</div>${logPane(s, 6)}</div>` }
+const console1 = s => { const c = s.cs[s.sel]; return `<div class="cw3 one" data-demo="${s.demo}">${bar(s)}<div class="demo-b"><div class="demo-c"><div class="cw3-b"><div class="sc cw3-l">${treeOf(s)}</div><div class="cw3-m">${headC(s, c)}${faultBtns(s, c)}${objects(s, c)}</div>${inspect(s, c)}</div>${logPane(s, 6)}</div><video class="demo-v" data-own data-k="yabe" poster="./yabe_poster.png" aria-label="Recorded YABE session" muted playsinline loop controls preload="metadata"${s.play && s.demo === 'yabe' ? ' autoplay' : ''}></video></div></div>` }
+// One video element for the whole visit: ticks skip it (data-own), and its position and pause state survive every switch.
+function yabeVideo(m, s) {
+  let film
+  const shown = () => s.demo === 'yabe' && film?.isConnected
+  const sync = () => {
+    const slot = m.el.querySelector('.demo-v')
+    if (slot && !film) { film = slot; film.muted = true; film.src = './yabe_demo.mp4' }
+    else if (slot && slot !== film) slot.replaceWith(film)
+    if (!film) return
+    if (!shown()) film.pause()
+    else if (s.play && film.paused) film.play().catch(() => {})
+  }
+  m.el.addEventListener('click', () => { if (shown()) s.play = !film.paused }, true)
+  m.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'), link = e.target.closest('a[href="#lab"]')
+    if (b?.dataset.a === 'demo') s.demo = b.dataset.v
+    else if (link || b?.dataset.a === 'lab' && b.getAttribute('aria-pressed') === 'true') s.demo = 'console'
+    else if (b?.dataset.a !== 'who') return
+    const y = b?.getBoundingClientRect().top
+    m.draw()
+    sync()
+    if (b?.dataset.a === 'lab') scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' })
+  })
+  sync()
+}
 
 // ---- the sections ----
-const quick = s => `${seg('host', HOSTS, s.host)}<div class="qk"><div>${code(s, 'cmd', command(s), { pi: 'Shell and SSH', nix: 'Shell', win: 'PowerShell', dock: 'Docker · host networking requires Linux' }[s.host])}${code(s, 'health', HEALTH(s), 'Ready when this answers 200')}</div>
-  <div class="bl"><h4>CLI Command Builder</h4><span class="so sm">Building</span><div class="bl-t">${TPL.map(([v, n, d]) => `<button class="op ${s.tpl === v ? 'on' : ''}" data-a="tpl" data-v="${v}" aria-pressed="${s.tpl === v}"><b>${n}</b><span>${d}</span></button>`).join('')}</div><span class="so sm">Faults at the start</span><div class="bl-c">${s.tpl!==TPL[0][0]?'Select Lab to target the ten lab controllers.':FLT.map(([v, n]) => ck('sf', v, s.faults.includes(v), n)).join('')}</div><span class="so sm">Clock</span><div class="row wrap">${seg('speed', [['0', 'Stopped'], ['1', '1x'], ['10', '10x'], ['60', '60x'], ['300', '300x']], s.speed)}${ck('start', '', s.start, 'Start on 15 July, 14:00')}</div>${ck('local', '', s.local, s.host==='pi'?'Only the Pi can connect':'Only this computer can connect')}</div></div>`
+const quick = s => {
+  const title = {linux: 'Shell', mac: 'Terminal', win: 'PowerShell', dock: s.local ? 'Docker Compose' : 'Linux · isolated network only'}[s.host]
+  return `${seg('host', HOSTS, s.host)}
+    <div class="qk" style="${s.advanced ? '' : 'grid-template-columns:minmax(0,1fr)'}"><div>
+      ${code(s, 'cmd', command(s), title)}
+      ${s.advanced ? code(s, 'health', HEALTH(s), 'Check status in a second terminal') : ''}
+      <div class="row wrap" style="margin-top:12px;gap:12px">
+        <button class="btn" data-a="options" aria-expanded="${!!s.advanced}">${s.advanced ? 'Hide options' : 'Customize'}</button>
+        <a class="sm" href="http://127.0.0.1:8425/" target="_blank" rel="noopener">Open local console ↗</a>
+      </div>
+    </div>${s.advanced ? builder(s) : ''}</div>`
+}
+const builder = s => `<div class="bl"><h4>CLI Command Builder</h4><span class="so sm">Building</span><div class="bl-t">${TPL.map(([v, n, d]) => `<button class="op ${s.tpl === v ? 'on' : ''}" data-a="tpl" data-v="${v}" aria-pressed="${s.tpl === v}"><b>${n}</b><span>${d}</span></button>`).join('')}</div><span class="so sm">Faults at the start</span><div class="bl-c">${s.tpl!==TPL[0][0]?'Select Lab to target the ten lab controllers.':FLT.map(([v, n]) => ck('sf', v, s.faults.includes(v), n)).join('')}</div><span class="so sm">Clock</span><div class="row wrap">${seg('speed', [['0', 'Stopped'], ['1', '1x'], ['10', '10x'], ['60', '60x'], ['300', '300x']], s.speed)}${ck('start', '', s.start, 'Start on 15 July, 14:00')}</div>${ck('local', '', s.local, 'Only this computer can connect')}</div>`
 const faultLab = (s, dense) => `<div class="fl3 ${dense ? 'rows' : ''}">${FLT.map(([k, n, see, how, id]) => { const c = s.cs.find(c => c.id === id), on = c.f === k, p = k === 'stuck-damper' ? c.r.pos : k === 'override-locked' || k === 'fighting-coils' ? c.r.out : c.r.sn, w = s.wire.find(w => w.id === id), val = k === 'slow-controller' ? on ? '800 ms late' : 'On time' : k === 'malformed-reply' ? on ? 'Dropped' : 'Replies' : show(p); return `<div class="fc3 ${on ? 'on' : ''}" data-k="${k}"><b>${n}<code>${k}</code></b><p>${see}.</p><p class="so">${how}.</p><div class="fc3-v"><span class="so sm el">${c.name.split('_')[0]}${k === 'slow-controller' || k === 'malformed-reply' ? '' : ' ' + p.n}</span><strong class="${on ? 'tbad' : ''}">${val}</strong></div><button class="btn ${on ? 'stop' : ''}" data-a="lab" data-v="${k}" aria-pressed="${on}">${on ? 'Clear fault' : 'Start fault'}</button></div>` }).join('')}</div>`
 const apis = s => `<div class="aps">${API.map(([m, p, d, b], i) => { const on = s.api === i; return `<div class="ap ${on ? 'on' : ''}" data-k="${p}"><button data-a="api" data-v="${i}" aria-expanded="${on}"><i class="${m}">${m}</i><b class="mono el">${p}</b><span class="so g el">${d}</span>${ic('chevron-down', 14)}</button>${on ? `<div class="ap-b">${code(s, 'curl', curl(s), 'curl')}${b && m === 'GET' ? `<div class="cd"><div class="cd-h"><span>Example reply, shortened</span></div><pre class="mono sc">${paint(b)}</pre></div>` : ''}</div>` : ''}</div>` }).join('')}</div>`
 const SVC = [['Who-Is, I-Am', 'Announces every controller at the start'], ['Who-Has, I-Have', 'By object name or identifier'], ['ReadProperty', 'All objects, with array indexes'], ['ReadPropertyMultiple', 'With ALL, REQUIRED and OPTIONAL'], ['WriteProperty', 'Priorities 1 to 16'], ['WritePropertyMultiple', 'Writes before the first error stay'], ['SubscribeCOV', 'Confirmed and unconfirmed'], ['ReadRange', 'The buffer of a Trend Log'], ['GetEventInformation, GetAlarmSummary, AcknowledgeAlarm', 'Alarms of the simulated faults'], ['TimeSynchronization, UTCTimeSynchronization', 'Shifts the clock of the controller'], ['DeviceCommunicationControl', 'Enable, disable, disable initiation'], ['ReinitializeDevice', 'Cold and warm start']]
@@ -476,13 +526,14 @@ const top = (s, nav) => `<header class="dh"><span class="dl"><img src="./eufelia
 const sect = (k, h, lead, body) => `<section id="${k}" data-sec="${k}"><h2>${h}</h2><p class="so">${lead}</p>${body}</section>`
 const FACTS = ['BACnet/IP', 'UDP 47808', 'HTTP 8425', 'Protocol revision 14', '.NET 10', '0 NuGet packages', 'MIT license'].map(t => badge(t)).join('')
 const rest4 = (s, dense) => sect('fault', 'Fault Lab', 'Eight faults. Start one here and it also runs in the lab console.', faultLab(s, dense)) + sect('api', 'REST & SSE API', 'Open a row for a curl command. Use POST /api/fault for faults and GET /api/telemetry/stream for events.', apis(s)) + sect('conf', 'BACnet Conformance', 'ASHRAE 135 services and object access in the simulated lab.', conf()) + sect('safe', 'Safety & Architecture', 'Writes change simulated points only. This preview runs in your browser and sends no BACnet packets.', safe())
-const QL = ['Quick Start', 'Run from the simulator repository with the .NET 10 SDK. Choose a target and adjust the command below.'], LL = ['Lab console', 'Pick a controller, start a fault, or write a value at a priority.']
+const QL = ['Quick Start', 'Run one command from the repository root with the .NET 10 SDK or Docker Compose.'], LL = ['Lab console', 'Pick a controller, start a fault, or write a value at a priority.']
 
 function docs(id, view) {
-  const cs = controllers(), s = { who: 'human', host: 'nix', tpl: TPL[0][0], faults: [], each: true, start: false, speed: '1', local: true, api: 9, at: id === 'dl1' ? '' : 'start', t: 0, cs, sel: 1, pt: 6, pri: 8, val: '50', err: '', log: 'wire', wire: [], rest: [], sse: [], done: null }
+  const cs = controllers(), s = { who: 'human', demo: 'yabe', play: !calm(), host: 'linux', advanced: false, tpl: TPL[0][0], faults: [], each: true, start: false, speed: '1', local: true, api: 9, at: id === 'dl1' ? '' : 'start', t: 0, cs, sel: 1, pt: 6, pri: 8, val: '50', err: '', log: 'wire', wire: [], rest: [], sse: [], done: null }
   for (let i = 0; i < 90; i++) { if (i === 62) setFault(s, cs[1], 'stuck-damper'); simTick(s) } s.rest = []
   const m = mount(id, s, view, (a, v, s, b, e) => { const c = s.cs[s.sel], p = c.points[s.pt] ?? c.points[0]; s.err = a === 'val' ? s.err : ''
     if (a === 'copy') { const t = TEXTS[v](s), old = () => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); document.execCommand('copy'); x.remove() }; navigator.clipboard ? navigator.clipboard.writeText(t).catch(old) : old(); s.done = v; clearTimeout(s.tm); s.tm = setTimeout(() => { s.done = null; m.draw() }, 1400) }
+    else if (a === 'options') s.advanced = !s.advanced
     else if(a==='tpl'){s.tpl=v;s.faults=[]}
     else if (a === 'sf') s.faults = s.faults.includes(v) ? s.faults.filter(x => x !== v) : [...s.faults, v]; else if (a === 'start' || a === 'local') s[a] = !s[a]; else if (a === 'api') s.api = s.api === +v ? -1 : +v
     else if (a === 'ctl') { s.sel = +v; s.val="50"; s.pt = s.cs[+v].points.findIndex(p => p.role === 'out') } else if (a === 'pt') { s.pt = +v; s.val = nf(now(c.points[+v]), 1).replace(/,|\.0$/g, '') } else if (a === 'pri') s.pri = +v
@@ -493,6 +544,7 @@ function docs(id, view) {
     else if (a === 'oos') { p.oos = !p.oos; rest(s, 'POST', '/api/out-of-service', `{"deviceId": ${c.id}, "pointName": "${p.n}", "outOfService": ${p.oos}}`) }
     else if (['who', 'host', 'tpl', 'speed', 'val', 'log'].includes(a)) s[a] = v
   }, { tick: simTick, every: 1000 })
+  yabeVideo(m, s)
   return m
 }
 docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a><a class="btn" href="./benchmark.html">Pi benchmark</a></div><div class="fx">${FACTS}</div></div>
