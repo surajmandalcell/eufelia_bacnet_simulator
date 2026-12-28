@@ -9,6 +9,12 @@ readings come from the host computer.
 [Fault Lab](#fault-lab) · [REST and SSE](#rest--sse-api) · [Protocol support](CONFORMANCE.md) ·
 [Docker](#docker) · [Raspberry Pi](#raspberry-pi-zero-2-w) · [Pi benchmark](#pi-zero-2-w-prototype-benchmark)
 
+![YABE reading VAV-101 and plotting its simulated damper position](media/yabe_demo.gif)
+
+[Yet Another BACnet Explorer (YABE) 2.2.1](https://sourceforge.net/projects/yetanotherbacnetexplorer/)
+plots the damper position (`DPR-POS`) on simulated controller 5101.
+[Watch the full-resolution recording](https://surajmandalcell.github.io/eufelia_bacnet_simulator/#lab).
+
 > [!IMPORTANT]
 > The web console has no authentication. Use loopback or an isolated training
 > network. Keep the simulator off live building networks.
@@ -147,6 +153,8 @@ For load tests, `--template scale:500` generates any size from 50 to 4096.
 
 The console is one page with no outside files, so it also works without internet.
 
+![The fleet table shows ten simulated controllers and a stuck damper on VAV-101](media/fleet_table.png)
+
 - **Fleet.** Table, grid or network tree, always at full width. Click a controller to open the inspector over it. Its width and state survive a reload.
 - **Writes.** One bar serves the selected point. Priorities show what they mean, such as `P8 · Manual Operator`, and the 16-slot grid marks who is in control.
 - **Clock.** Pause, run at up to 300x, or jump to warmup, occupied hours, setback or the weekend.
@@ -154,9 +162,11 @@ The console is one page with no outside files, so it also works without internet
 
 ## Fault Lab
 
-Select controller 5101 and apply `stuck-damper`. Compare the command with
-position feedback, which stays at 8%. Clear the fault with `none`.
+Select controller 5101 and apply `stuck-damper`. Watch the command (`DPR-O`)
+change while position feedback (`DPR-POS`) stays at 8%. Clear the fault with `none`.
 You can also start with `--fault 5101:stuck-damper` or use the HTTP example below.
+
+![The VAV-101 inspector shows a changing damper command and position feedback stuck at 8%](media/damper_inspector.png)
 
 | Fault ID | What to look for |
 | --- | --- |
