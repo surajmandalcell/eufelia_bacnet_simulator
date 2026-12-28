@@ -1,38 +1,53 @@
 # Eufelia BACnet Simulator
 
-Test discovery, reads, priority writes and change-of-value subscriptions over
-BACnet/IP, with devices behind a virtual MS/TP router. The default lab models ten
-controllers. All building points are simulated and no RS-485 hardware is involved.
-Host CPU, memory and network readings come from the computer running the simulator.
+Run a ten-controller building on your computer. Connect a client over
+BACnet/IP, with devices behind a virtual MS/TP router. All building points
+are simulated and no RS-485 hardware is involved. CPU, memory and network
+readings come from the host computer.
 
-The simulator has no web authentication. Use loopback or an isolated training
-network. Keep it off live building networks.
+[Quick start](#quick-start) · [Interactive documentation](https://surajmandalcell.github.io/eufelia_bacnet_simulator/) ·
+[Fault Lab](#fault-lab) · [REST and SSE](#rest--sse-api) · [Protocol support](CONFORMANCE.md) ·
+[Docker](#docker) · [Raspberry Pi](#raspberry-pi-zero-2-w) · [Pi benchmark](#pi-zero-2-w-prototype-benchmark)
+
+> [!IMPORTANT]
+> The web console has no authentication. Use loopback or an isolated training
+> network. Keep the simulator off live building networks.
+
+## Overview
+
+- **Model a building.** Choose a 10, 50 or 250-controller preset or define a [custom site](#templates--behaviors) in JSON.
+- **Test a client.** Exercise discovery, reads, priority writes and change-of-value subscriptions.
+- **Teach fault diagnosis.** Apply a fault to one controller or an entire site and inspect the result in the [web console](#web-console).
+
+The simulator runs on Linux, macOS and Windows. Both runtime projects use only
+.NET libraries. The test project uses xUnit and the .NET test SDK.
 
 The controller names belong to their respective vendors. Eufelia BACnet Simulator is not
 affiliated with, or endorsed by, any of them.
 The default profiles approximate equipment from eight vendors.
 
-[Static protocol documentation](CONFORMANCE.md) · [Fault Lab](#fault-lab) ·
-[REST and SSE](#rest--sse-api) · [Docker](#docker) · [Pi Zero 2 W](#raspberry-pi-zero-2-w) ·
 [Agent reference](llms.txt) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 ## Quick start
 
-On Linux, macOS or Windows, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-From the repository root, run the following command in a terminal or PowerShell.
+1. On Linux, macOS or Windows, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+2. From the repository root, run this command in a terminal or PowerShell.
 
-```sh
-dotnet run --project src/Eufelia.BacnetSimulator -c Release -- --bind 127.0.0.1
-```
+   ```sh
+   dotnet run --project src/Eufelia.BacnetSimulator -c Release -- --bind 127.0.0.1
+   ```
 
-Open `http://127.0.0.1:8425/` and select device 5101. Watch the damper
-position change, then try the [Fault Lab](#fault-lab). Stop with Ctrl+C.
-Both runtime projects use only .NET libraries. The test project uses xUnit and the .NET test SDK.
+3. Open `http://127.0.0.1:8425/` and select device 5101. Watch the damper position change.
+4. Try the [Fault Lab](#fault-lab). Stop the simulator with Ctrl+C.
 
-For a client on another computer, omit `--bind 127.0.0.1` on an isolated LAN.
-The default bind address is `0.0.0.0`. Send a global Who-Is to UDP 47808
-from the same subnet. A local client should use a different source port.
+### Connect from another computer
+
+On an isolated LAN, omit `--bind 127.0.0.1`. The default bind address is `0.0.0.0`.
+Send a global Who-Is to UDP 47808 from the same subnet. A client on the
+simulator's own computer should use a different source port.
 Open the console on TCP 8425 at the simulator's address.
+
+### Startup options
 
 | To run | Add after `--` |
 | --- | --- |
@@ -242,6 +257,24 @@ ssh student@pi.local 'chmod +x eufelia-fieldnode && ./eufelia-fieldnode --bind 1
 For a persistent LAN service, [the deployment script](packaging/pi/deploy_fieldnode.sh)
 installs [the systemd unit](packaging/pi/eufelia-fieldnode.service) over SSH with
 noninteractive sudo. It listens on all interfaces. Start with the default lab on small boards.
+
+## Pi Zero 2 W prototype benchmark
+
+The [interactive report and raw data](https://surajmandalcell.github.io/eufelia_bacnet_simulator/benchmark.html)
+cover 82 short trials on a Raspberry Pi Zero 2 W. An isolated Python and C
+prototype returned ten JSON values per read over local Unix sockets.
+These trials do not measure sustained .NET or BACnet/IP throughput.
+
+With 4,096 models, three workers and 15-second updates, the Pi handled the
+following four-second bursts. Results are medians of three trials.
+
+| Scheduled load | Observed result |
+| --- | --- |
+| 20,000 reads/s | 19,995 replies/s during the burst, with 95% of replies within 33 ms |
+| 50,000 reads/s | All 200,000 reads completed with a 12-second queue allowance. The backlog cleared in 5.69 extra seconds. |
+
+The largest configuration tested, 16,384 models, used 75.3 MiB across the
+server workers, measured as the sum of their peak resident sizes.
 
 ## Limits
 
