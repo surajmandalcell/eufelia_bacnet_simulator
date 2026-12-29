@@ -1,5 +1,5 @@
 // Run with: node --test tests/benchmark_test.mjs
-// Recomputes the benchmark claims from both CSV files, without using the page's own grouping.
+// Recomputes the benchmark claims from the CSV files, without using the page's own grouping.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -37,6 +37,33 @@ function gapRules() {
   const block = page.match(/(const fate = [\s\S]*?)const broken/);
   assert.ok(block, "the gap rules are missing from benchmark.html");
   return vm.runInNewContext(`(() => {${block[1]} return { highLoads, gap, gapParts, gapText }; })()`);
+}
+
+// Runs the page's own scripts against a minimal document and returns its elements by id.
+function render(search = "") {
+  class Node {
+    constructor(tag) { Object.assign(this, { tag, kids: [], attrs: {}, style: {}, dataset: {}, clientWidth: 800 }); }
+    get text() { return this.kids.map(kid => kid.text ?? kid).join(""); }
+    set textContent(value) { this.kids = [value]; }
+    classList = { add() {}, remove() {}, toggle() {} };
+    setAttribute(name, value) { this.attrs[name] = String(value); }
+    removeAttribute(name) { delete this.attrs[name]; }
+    append(...kids) { this.kids.push(...kids); }
+    after() {}
+    replaceChildren(...kids) { this.kids = kids; }
+    addEventListener() {}
+    querySelectorAll() { return []; }
+    all(tag) { return this.kids.flatMap(kid => kid instanceof Node ? [...(kid.tag === tag ? [kid] : []), ...kid.all(tag)] : []); }
+  }
+  const ids = new Map([...page.matchAll(/<(\w+)[^>]* id="(\w+)"([^>]*)>/g)].map(([, tag, id, rest]) =>
+    [id, Object.assign(new Node(tag), { hidden: / hidden/.test(rest) })]));
+  const document = {
+    getElementById: id => ids.get(id) ?? null, createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag),
+    querySelector: () => null, querySelectorAll: () => [],
+  };
+  const context = vm.createContext({ document, location: { search, hash: "" }, URLSearchParams, addEventListener() {}, innerWidth: 1280, innerHeight: 800 });
+  for (const [, script] of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script, context);
+  return ids;
 }
 
 const main = { group: "Refresh", n: 4096, cadence: 15, workers: 3 };
@@ -114,8 +141,54 @@ test("a share just under 99% is never rounded up to 99%", () => {
   assert.equal(onTimeShare(trial), "98.99%");
 });
 
-test("without scripting, the page links both CSV files and keeps the Pi tab current", () => {
+test("Pi 15 s bursts: nine trials, sorted by load then trial, match the page data and add up", () => {
+  const rows = trials("ceiling_15s.csv");
+  assert.deepEqual(rows.map(row => [row.rate, row.trial]), [20000, 22000, 30000].flatMap(rate => [1, 2, 3].map(trial => [rate, trial])));
+  assert.deepEqual(embedded("BURST_DATA").rows, rows);
+  for (const row of rows) {
+    const name = `${row.rate}, trial ${row.trial}`;
+    assert.deepEqual([row.n, row.cadence, row.workers, row.seconds, row.grace], [4096, 15, 3, 15, 3], name);
+    assert.equal(row.offered, row.rate * row.seconds, name);
+    assert.equal(row.completed + row.missing + row.unsent, row.offered, name);
+    assert.ok(Math.abs(row.completed_window / row.seconds - row.rps) < .001, name);
+    assert.equal(pageRules().onTime(row), row.rate === 20000, name);
+    // The queue empties before the limit, or the limit stops it with reads still unsent.
+    assert.equal(row.drain >= row.grace, row.unsent > 0, name);
+  }
+});
+
+test("Pi 15 s bursts: the table shows the CSV medians and stays off the Windows tab", () => {
+  const rows = trials("ceiling_15s.csv");
+  const mid = (rate, get) => rows.filter(row => row.rate === rate).map(get).sort((a, b) => a - b)[1];
+  const each = get => [20000, 22000, 30000].map(rate => mid(rate, get));
+  const count = value => value.toLocaleString("en-US");
+
+  const ids = render(), table = ids.get("runs");
+  const cells = Object.fromEntries(table.all("tr").map(line => [line.all("th")[0].text, line.all(line.all("td").length ? "td" : "th").map(cell => cell.text)]));
+  const reads = name => cells[name].map(text => text.split(" ")[0]);
+  assert.equal(ids.get("longer").hidden, false);
+  assert.deepEqual(cells["Offeredreads/s"].slice(1), ["20,000", "22,000", "30,000"]);
+  assert.deepEqual(cells.Result, ["On time ≥99% in every trial", "Delayed queue cleared in 0.97 s", "Queue limit reached sending stopped after 3 s"]);
+  assert.deepEqual(reads("On timeduring the burst"), each(row => row.completed_window).map(count));
+  assert.deepEqual(reads("Lateafter the burst"), each(row => row.offered - row.completed_window - row.unsent - row.missing).map(count));
+  assert.deepEqual(reads("Never sent"), each(row => row.unsent).map(count));
+  assert.deepEqual(reads("Lost"), each(row => row.missing).map(count));
+  assert.deepEqual(cells["On timeduring the burst"].map(text => text.split(" ")[1]), [">99.9%", "94%", "68.5%"]);
+  assert.deepEqual(cells["95% latency"], ["7 ms", "911 ms", "5.39 s"]);
+  assert.deepEqual(cells["Host CPUall programs"], each(row => row.host).map(value => value.toFixed(1) + "%"));
+  assert.deepEqual(cells["Server memory"], each(row => row.ram).map(value => value.toFixed(1) + " MiB"));
+  assert.match(ids.get("longerLegend").text, /between 20,000 and 22,000 reads\/s/);
+  // The columns of the table add up to the scheduled reads.
+  [300000, 330000, 450000].forEach((offered, i) => assert.equal(
+    ["On timeduring the burst", "Lateafter the burst", "Never sent", "Lost"].reduce((sum, name) => sum + Number(reads(name)[i].replaceAll(",", "")), 0), offered));
+
+  assert.equal(ids.get("stats").all("dd")[0].text, "20,000reads/s");
+  assert.equal(render("?platform=windows").get("longer").hidden, true);
+});
+
+test("without scripting, the page links every CSV file and keeps the Pi tab current", () => {
   const fallback = page.match(/<noscript>([\s\S]*?)<\/noscript>/)[1];
+  assert.match(fallback, /href="\.\/ceiling_15s\.csv" download/);
   assert.match(fallback, /href="\.\/ceiling\.csv" download/);
   assert.match(fallback, /href="\.\/windows\.csv" download/);
   assert.match(page, /id="piTab" aria-current="page"/);
