@@ -44,7 +44,6 @@
           <div><dt>Transport</dt><dd>BACnet/IP on loopback</dd></div>
           <div><dt>One read</dt><dd>Four values from one routed station while the full site ran</dd></div>
           <div><dt>Duration</dt><dd>Three 20-second trials per load</dd></div>
-          <div><dt>Other test</dt><dd><a href="#pi">Raspberry Pi Zero 2 W prototype · 82 trials</a></dd></div>
         </dl>
       </aside>
     </div>
@@ -56,19 +55,23 @@
     </dl>
     <div class="fate">
       <h2>How many scheduled reads did the client complete?</h2>
-      <p class="sub">The driver kept one request outstanding. When it fell behind, it skipped expired slots. Late replies still count as delivered.</p>
+      <p class="sub">The client and simulator shared one CPU core.</p>
       <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
       <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
       <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
       <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
       <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
-      <p class="hint">These short trials measure a client and server sharing one core. The server’s independent limit, sustained operating rate and Raspberry Pi capacity remain unknown.</p>
+      <details class="more">
+        <summary>Counting method and limits</summary>
+        <p>The driver kept one request outstanding. When it fell behind, it skipped expired slots. Late replies still count as delivered.</p>
+        <p>The server’s independent limit, sustained operating rate and Raspberry Pi capacity remain unknown.</p>
+      </details>
     </div>
   </div>
   <section class="block" id="armChartsSection" hidden>
     <div class="wrap">
       <h2>ARM64 performance by offered load</h2>
-      <p class="lede">Each point shows the median of three 20-second trials with 250 controllers and four values per read. Hover, tap or use the arrow keys to inspect each load.</p>
+      <p class="lede">Median of three 20-second trials, with 250 controllers and four values per read.</p>
       <div class="charts" id="armCharts"></div>
     </div>
   </section>
@@ -76,7 +79,7 @@
   <section class="block">
     <div class="wrap">
       <h2>Short trials on the merged build</h2>
-      <p class="lede">Across nine read trials, all 949,184 attempted requests succeeded. Of those replies, 426,713 were late. The client skipped 100,816 slots. Six more trials measured forecast jobs.</p>
+      <p class="lede">All 949,184 attempted reads succeeded. 426,713 replies were late, and the client skipped 100,816 slots.</p>
       <div class="scroll" role="region" aria-label="Merged build results" tabindex="0">
 <table aria-label="Merged build results" id="armResults">
 <thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
@@ -89,14 +92,17 @@
 </tbody>
 </table>
 </div>
-      <p class="hint">Each row shows medians from three trials. Failed counts all failures across the three. Scroll horizontally for all columns.</p>
+      <details class="more">
+        <summary>About this table</summary>
+        <p>Each row shows medians from three trials. Failed counts all failures across the three. Nine trials measured reads and six measured forecast jobs.</p>
+      </details>
       <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Download 15 trials (ZIP)</a><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a></p>
     </div>
   </section>
   <section class="block">
     <div class="wrap">
       <h2>One-minute trials on the earlier build</h2>
-      <p class="lede">Across 18 live trials, all 749,602 attempted requests succeeded. Of those replies, 6,066 arrived late. The client skipped 6,398 slots.</p>
+      <p class="lede">All 749,602 attempted live reads succeeded. 6,066 replies were late, and the client skipped 6,398 slots.</p>
       <div class="scroll" role="region" aria-label="One-minute results" tabindex="0">
 <table aria-label="One-minute results">
 <thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
@@ -118,7 +124,12 @@
 </tbody>
 </table>
 </div>
-      <p class="hint">These runs preceded corrections to history aggregation, timestamp rounding and seed compilation. Use the short trials above for the latest forecast measurements.</p>
+      <p class="hint">Engine scans alone had a median p99 of 0.180 ms for the small lab and 6.781 ms for the large campus.</p>
+      <details class="more">
+        <summary>These trials came before three corrections</summary>
+        <p>These runs preceded corrections to history aggregation, timestamp rounding and seed compilation. Use the short trials above for the latest forecast measurements.</p>
+        <p>Each row shows medians from three trials. The live read totals cover 18 trials.</p>
+      </details>
       <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Download 42 trials (ZIP)</a></p>
     </div>
   </section>
@@ -126,20 +137,20 @@
     <div class="wrap">
       <h2>How to read the results</h2>
       <div class="method">
-        <div><h3>Workloads</h3><dl>
+        <details><summary><h3>Workloads</h3></summary><dl>
           <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values.</dd></div>
-          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Median p99 scan times were 0.180 ms and 6.781 ms. The table also includes communication with the driver.</dd></div>
+          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Latency in the table also includes communication with the driver.</dd></div>
           <div><dt>Replay</dt><dd>At maximum clock speed, 100 recorded days take about 8.64 seconds to play. Each large trial completed seven jobs while the CPU spent much of its time waiting for the clock.</dd></div>
           <div><dt>Forecast</dt><dd>Each job fits one synthetic series of 35 or 100 days. This measures processing cost. Forecast accuracy requires independent building data.</dd></div>
           <div><dt>Scenario</dt><dd>Each job compares one day of normal and alternate weather across 10 or 48 zones.</dd></div>
-        </dl></div>
-        <div><h3>Measurement method</h3><dl>
+        </dl></details>
+        <details><summary><h3>Measurement method</h3></summary><dl>
           <div><dt>Throughput</dt><dd>Successful reads, scans or whole offline jobs per second. A failed operation is a timeout, invalid reply or unsuccessful job.</dd></div>
           <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. Higher targets give the client less time before a reply counts as late.</dd></div>
           <div><dt>Resources</dt><dd>CPU percentages refer to one logical core. Each driver shared a core with its child process. Other trials ran concurrently on separate cores. The host exposed no temperature sensor.</dd></div>
           <div><dt>Host</dt><dd>Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
           <div><dt>Reproduction</dt><dd>Follow the <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks">benchmark guide</a>. For the merged build, repeat each four-point load three times on CPU 1. Run three 30-second forecast trials per size at one job/s on CPU 0.</dd></div>
-        </dl></div>
+        </dl></details>
       </div>
       <p class="legend"><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">ARM64 results on GitHub</a></p>
     </div>
@@ -169,7 +180,6 @@
           <div><dt>Transport</dt><dd>Local Unix sockets, no network</dd></div>
           <div><dt>One read</dt><dd>A JSON reply with ten values</dd></div>
           <div><dt>Raw data</dt><dd><a href="./ceiling.csv" download>Download CSV</a></dd></div>
-          <div><dt>Other test</dt><dd><a href="#arm64">.NET simulator throughput and BACnet/IP rates on ARM64</a></dd></div>
         </dl>
       </aside>
     </div>
@@ -187,7 +197,12 @@
         <div class="rules over" aria-hidden="true"><div id="mark"></div></div>
       </div>
       <div class="axis num" aria-hidden="true"><div id="axis"></div></div>
-      <p class="hint">The percentage in each bar is the share answered during the burst. The answered rate counts those replies only. Select a load to see its reads in detail.</p>
+      <p class="hint">Select a load to see its reads in detail.</p>
+      <details class="more">
+        <summary>How to read these bars</summary>
+        <p>The percentage in each bar is the share answered during the burst. The answered rate counts those replies only.</p>
+        <p id="fateMore"></p>
+      </details>
     </div>
   </div>
 
@@ -209,12 +224,16 @@
     </div>
   </section>
 
-  <section class="block">
+  <section class="block" id="compare">
     <div class="wrap">
       <h2>Compare the test configurations</h2>
-      <p class="lede">Each point shows the median. Vertical lines show the range of trials. When two configurations overlap, hover or tap the point to see both results.</p>
+      <p class="lede">Points show medians. Vertical lines show the range of trials.</p>
+      <div class="compare-actions">
+        <p class="count" id="count" aria-live="polite"></p>
+        <button type="button" id="selectAll">Select all</button>
+        <button type="button" id="resetSelection">Reset</button>
+      </div>
       <div class="groups" id="groups"></div>
-      <p class="count" id="count" aria-live="polite"></p>
       <div class="charts" id="charts"></div>
     </div>
   </section>
@@ -224,7 +243,7 @@
       <div class="tools">
         <div>
           <h2>Results by load</h2>
-          <p class="lede">Each row shows the medians for one load. If the worst trial had more unsent or lost reads than the median, its count follows in brackets.</p>
+          <p class="lede">Medians for each load. Brackets show the worst trial when it had more unsent or lost reads.</p>
         </div>
         <div class="steps" role="group" aria-label="Rows in the table">
           <button type="button" id="tSel">Selected</button><button type="button" id="tAll">All configurations</button>
@@ -237,10 +256,10 @@
   <section class="block">
     <div class="wrap">
       <h2>Method and definitions</h2>
-      <p class="lede">These results describe short bursts on one small computer. Use them to compare the tested model configurations, not to size a BACnet network or a production system.</p>
+      <p class="lede">Short bursts on one small computer. Do not use these results to size a BACnet network or a production system.</p>
       <div class="method">
-        <div><h3>Method and limits</h3><dl id="limits"></dl></div>
-        <div><h3>Definitions</h3><dl id="defs"></dl></div>
+        <details><summary><h3>Method and limits</h3></summary><dl id="limits"></dl></details>
+        <details><summary><h3>Definitions</h3></summary><dl id="defs"></dl></details>
       </div>
     </div>
   </section>
@@ -334,6 +353,8 @@ for (const c of configs) {
   c.name = `${int(c.n)} controllers, ${dec(c.cadence)} s updates, ${plural(c.workers, "worker")}`;
   c.title = GROUPS[c.group] || c.group;
   c.full = `${c.title}: ${c.name}`;
+  c.shortName = c.group === "Size" ? int(c.n) + " controllers"
+    : c.group === "Refresh" || c.group === "load" ? dec(c.cadence) + " s updates" : c.title;
 }
 const main = configs.find(c => c.group === "Refresh" && c.n === 4096 && c.cadence === 15 && c.workers === 3)
   || configs.find(c => c.group === "load") || configs[0];
@@ -372,7 +393,9 @@ function bar(parts, whole, label) {
 /* ---------- the answer ---------- */
 const shortQueue=main;
 const longQueue=configs.find(c=>c.group==="Long queue");
-const state = { cfg: main, rate: main.loads.at(-1).rate, slots: [main, configs.find(c=>c.group==="load"), null, null], all: false };
+const defaults = [...new Set([main, configs.find(c => c.group === "load")].filter(Boolean))];
+const seriesOrder = [...new Set([...defaults, ...configs])];
+const state = { cfg: main, rate: main.loads.at(-1).rate, selected: new Set(defaults), all: false };
 function drawHero() {
   /* Kept pace: every trial answered at least 99% of its reads during the burst and all of them by the end. */
   let kept = main.loads[0];
@@ -385,18 +408,19 @@ function drawHero() {
     h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
   clear("stats",
     stat("Highest tested load that kept pace", int(kept.rate), "reads/s",
-      `All ${kept.trials.length} trials answered every read, at least 99% of them during the ${dec(kept.med.seconds)} s burst.`),
+      `All ${kept.trials.length} trials answered every read, at least 99% during the ${dec(kept.med.seconds)} s burst`),
     stat("95th percentile latency", int(kept.med.p95), "ms",
-      `Median of ${plural(kept.trials.length, "trial")}. Latency starts at the scheduled time of each read.`),
+      `At ${int(kept.rate)} reads/s, queue time included`),
     stat("Reads never sent in overload", pct(over.med.unsent, over.med.offered), null,
-      `A median ${int(over.med.unsent)} of ${int(over.med.offered)} reads, at ${int(over.rate)} reads/s with a ${dec(over.med.grace)} s queue limit.`),
+      `${int(over.med.unsent)} of ${int(over.med.offered)} reads, at ${int(over.rate)} reads/s with a ${dec(over.med.grace)} s queue limit`),
     stat("95th percentile in overload", dec(long.med.p95 / 1000, 2), "s",
-      `At ${int(long.rate)} reads/s with a ${dec(long.med.grace)} s queue limit, all ${int(long.med.offered)} reads received replies.`));
+      `At ${int(long.rate)} reads/s with a ${dec(long.med.grace)} s queue limit. All ${int(long.med.offered)} reads were answered`));
   if (broken.length) $("stats").after(h("p", { class: "sub bad" }, `Check the data: the counts do not add up in ${plural(broken.length, "trial")}.`));
 
   const best = main.loads.reduce((a, b) => b.med.rps > a.med.rps ? b : a);
   const highest = configs.flatMap(c => c.loads.map(l => ({ c, l }))).reduce((a, b) => a.l.med.rps >= b.l.med.rps ? a : b);
-  $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads. Bars show the trial with the median answered rate. `
+  $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads.`;
+  $("fateMore").textContent = "Bars show the trial with the median answered rate. The figures above the chart are medians across trials. "
     + `The highest median here was ${int(best.med.rps)} reads/s, and ${int(highest.l.med.rps)} reads/s across all configurations.`;
 
   const used = fate(main.loads[0].pick).filter((p, i) => main.loads.some(l => fate(l.pick)[i].v > 0));
@@ -460,8 +484,8 @@ function drawBurst() {
   }
   $("story").textContent = story.trim();
   $("which").textContent = l.trials.length > 1
-    ? `Counts are from trial ${r.trial} of ${l.trials.length}, the trial with the median answered rate (${int(r.rps)} reads/s).`
-    : `Counts are from the only trial at this load, which answered ${int(r.rps)} reads/s.`;
+    ? `Trial ${r.trial} of ${l.trials.length}, with the median answered rate of ${int(r.rps)} reads/s.`
+    : `The only trial at this load answered ${int(r.rps)} reads/s.`;
 
   clear("stages",
     stage(`When the ${S} burst ended`, "Reads shown in gray could still be answered.", [
@@ -469,7 +493,7 @@ function drawBurst() {
       { name: "Sent, waiting for an answer", v: r.sent_window - r.completed_window, color: "var(--flight)" },
       { name: "Still in the queue, not sent yet", v: r.offered - r.sent_window, color: "var(--wait)" },
     ], r.offered),
-    stage("At the end of the trial", `Queued reads could still be sent for up to ${dec(r.grace)} s. The driver then waited up to 2 s for the remaining answers.`, fate(r), r.offered));
+    stage("At the end of the trial", "After a wait of up to 2 s for the last answers.", fate(r), r.offered));
 
   const fact = (name, value, note) => h("div", null, h("dt", null, name), h("dd", null, value, h("small", null, note)));
   clear("facts",
@@ -480,30 +504,35 @@ function drawBurst() {
 }
 
 /* ---------- configuration picker ---------- */
-const COLORS = ["#1f5fc4", "#e8742c", "#0a9a80", "#8a4fd0"];
-const chosen = () => state.slots.map((c, i) => c && { c, color: COLORS[i] }).filter(Boolean);
-function toggle(c) {
-  const at = state.slots.indexOf(c), free = state.slots.indexOf(null);
-  if (at >= 0) { if (chosen().length > 1) state.slots[at] = null; }
-  else if (free >= 0) state.slots[free] = c;
+const COLORS = ["#1f5fc4", "#e8742c", "#1ca870", "#701c70", "#c41c54", "#705400", "#548cfc", "#a870a8", "#27313f"];
+const seriesColor = new Map(seriesOrder.map((c, i) => [c, COLORS[i] ?? `hsl(${i * 137.5} 55% 40%)`]));
+const chosen = () => seriesOrder.filter(c => state.selected.has(c)).map(c => ({ c, color: seriesColor.get(c) }));
+function selectConfigs(configurations) {
+  state.selected = new Set(configurations);
   drawPicker(); drawCharts(); drawTable();
+}
+function toggle(c) {
+  if (state.selected.has(c) && state.selected.size === 1) return;
+  selectConfigs(state.selected.has(c) ? [...state.selected].filter(item => item !== c) : [...state.selected, c]);
   const again = document.querySelector(`[data-cfg="${configs.indexOf(c)}"]`);
   if (again) again.focus({ preventScroll: true });
 }
 function drawPicker() {
-  const used = chosen().length;
+  const used = state.selected.size;
   clear("groups", [...new Set(configs.map(c => c.group))].map(g => h("div", { class: "group" }, h("h3", null, GROUPS[g] || g),
     h("div", { class: "opts" }, configs.filter(c => c.group === g).map(c => {
-      const slot = state.slots.indexOf(c), on = slot >= 0, first = c.loads[0].rate, last = c.loads.at(-1).rate;
+      const on = state.selected.has(c), first = c.loads[0].rate, last = c.loads.at(-1).rate;
       return h("button", {
         type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on),
-        "aria-disabled": on ? used === 1 && "true" : used === 4 && "true",
-        title: on && used === 1 ? "At least one configuration stays on" : !on && used === 4 ? "Four at most. Turn one off first." : null,
+        "aria-disabled": on && used === 1 && "true",
+        title: on && used === 1 ? "At least one configuration stays on" : null,
         onclick: () => toggle(c),
-      }, h("span", { class: "sw", style: on ? "background:" + COLORS[slot] : "" }),
+      }, h("span", { class: "sw", style: on ? "background:" + seriesColor.get(c) : "" }),
       h("span", null, c.name, h("small", null, `${first === last ? int(first) : int(first) + " to " + int(last)} reads/s, ${span(c.rows, "seconds", " s")} bursts`)));
     })))));
-  $("count").textContent = `${used} of ${configs.length} shown. Compare up to four at once.`;
+  $("count").textContent = `${used} of ${configs.length} selected`;
+  $("selectAll").disabled = used === configs.length;
+  $("resetSelection").disabled = used === defaults.length && defaults.every(c => state.selected.has(c));
 }
 
 /* ---------- charts ---------- */
@@ -600,9 +629,18 @@ function plot(host, o) {
   host.replaceChildren(svg);
 }
 
+// A small "i" button that opens a native popover. Esc or a click outside closes it.
+let infoCount = 0;
+function info(title, text) {
+  const id = "info" + ++infoCount;
+  return [h("button", { class: "info", type: "button", popovertarget: id, "aria-label": "About " + title }, "i"),
+    h("div", { class: "pop", id, popover: "auto" }, text)];
+}
+// A note is a string, or [visible text, popover text].
 function figure(cls, title, note, keys) {
+  const [brief, more] = [note].flat();
   const host = h("div", { class: "plot" });
-  const node = h("figure", { class: cls }, h("figcaption", null, h("h3", null, title), h("p", null, note)),
+  const node = h("figure", { class: cls }, h("figcaption", null, h("div", { class: "cap" }, h("h3", null, title), more ? info(title, more) : null), h("p", null, brief)),
     h("div", { class: "key" }, keys.map(k => h("span", null, h("i", { style: "background:" + k.color }), k.name))), host);
   return { node, host };
 }
@@ -644,56 +682,66 @@ function drawArmCharts() {
       }),
     });
   }
-  add("Delivered rate (reads/s)", "The gap below the dashed line shows how many scheduled reads the driver skipped per second.",
+  add("Delivered rate (reads/s)", "The gap below the dashed line is skipped reads.",
     [["delivered", "Delivered"]], v => dec(v, 2) + " reads/s", short, true);
-  add("CPU usage", "The simulator and driver shared one logical core. Each line shows the share used by one process.",
+  add("CPU usage", "Percent of the one core that both processes shared.",
     [["simulator", "Simulator"], ["driver", "Driver"]], percent, percent);
-  add("Peak simulator memory (MiB)", "Peak resident memory stayed between 65.0 and 65.1 MiB across the three loads.",
+  add("Peak simulator memory (MiB)", "65.0 to 65.1 MiB across the three loads.",
     [["memory", "Peak RSS"]], v => v.toFixed(1) + " MiB", dec);
-  add("99th percentile latency (ms)", "99% of successful reads completed within this round-trip time.",
+  add("99th percentile latency (ms)", "99% of successful reads took this long or less.",
     [["p99", "p99"]], v => v.toFixed(3) + " ms", dec);
-  add("Late replies and skipped reads", "Counts per 20-second trial. Late replies still count as delivered. The driver never sent skipped reads.",
+  add("Late replies and skipped reads", ["Counts per 20-second trial.", "Late replies still count as delivered. The driver never sent skipped reads."],
     [["late", "Late replies"], ["skipped", "Skipped reads"]], int, short);
 }
 
 function drawCharts() {
   hideTip();
-  const picked = chosen(), keys = picked.map(p => ({ name: p.c.full, color: p.color }));
+  const picked = chosen(), keys = picked.map(p => ({ name: p.c.shortName, color: p.color }));
   const make = (xk, yk) => picked.map(({ c, color }) => ({ color, c, pts: c.loads.map(l => ({ x: xk === "rate" ? l.rate : l.med[xk], y: l.med[yk], lo: lo(l.trials, yk), hi: hi(l.trials, yk), l })) }));
   const top = list => Math.max(0, ...list.flatMap(q => q.pts.map(p => p.hi)));
   const farX = list => Math.max(...list.flatMap(q => q.pts.map(p => p.x)));
   const jobs = [];
   const add = (cls, title, note, k, opts) => { const f = figure(cls, title, note, k); jobs.push([f, opts]); return f.node; };
 
-  const rateTip = (value, extra) => hit => ({ title: int(hit[0].x) + " reads/s offered", lines: hit.flatMap(d => [
-    { color: d.q.color, value: value(d.y), label: d.q.c.full },
-    { value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi), label: "across " + plural(d.l.trials.length, "trial") },
-    ...(extra ? extra(d) : [])]) });
+  const rateTip = (value, extra) => hit => {
+    const compact = hit.length > 3 || hit.length * 100 + 64 > innerHeight;
+    return {
+      title: int(hit[0].x) + " reads/s offered" + (compact ? " · medians" : ""),
+      lines: hit.flatMap(d => {
+        const result = { color: d.q.color, value: value(d.y), label: d.q.c.shortName };
+        if (compact) return [result];
+        return [result, {
+          value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi),
+          label: "across " + plural(d.l.trials.length, "trial"),
+        }, ...(extra ? extra(d) : [])];
+      }),
+    };
+  };
 
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
   const rateKeys = R.map(({ c, color, pts }) => ({
-    name: c.full + " · peak " + int(Math.max(...pts.map(p => p.y))) + " reads/s", color,
+    name: c.shortName + " · peak " + int(Math.max(...pts.map(p => p.y))) + " reads/s", color,
   }));
-  const cpu = [["cpu", "Model server", "Percent of one core. Each worker can use up to 100%."],
-    ["driver", "Load driver", "Percent of one core, for the program that sends the reads."],
-    ["host", "Server and driver", "Percent of all four cores. Other programs are not included."]];
+  const cpu = [["cpu", "Model server", ["Percent of one core.", "Each worker can use up to 100%, so several workers together can pass 100%."]],
+    ["driver", "Load driver", ["Percent of one core.", "The load driver is the program that sends the reads."]],
+    ["host", "Server and driver", ["Percent of all four cores.", "Other programs are not included."]]];
   const cpuTop = Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
   const p95 = P.flatMap(q => q.pts.flatMap(p => [p.lo, p.hi, p.y])).filter(v => v > 0);
 
   const ramOf = c => c.loads.reduce((a, b) => b.med.ram > a.med.ram ? b : a);
   const ramPts = c => { const l = ramOf(c); return [{ x: c.n, y: l.med.ram, lo: lo(l.trials, "ram"), hi: hi(l.trials, "ram"), l }]; };
-  const M = [...configs.filter(c => !state.slots.includes(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
+  const M = [...configs.filter(c => !state.selected.has(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Answered rate during the burst (reads/s)", "Points on the dashed line kept pace with the offered load. Points below it had reads waiting in the queue.", [...rateKeys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
+    add("full", "Answered rate during the burst (reads/s)", "Points below the dashed line had reads waiting in the queue.", [...rateKeys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
       label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
-    add("", "95% latency (log scale)", "95% of answers arrived within this time, counted from the scheduled time. Each gridline is 10 times the one below. Reads that were never sent are left out.", keys, {
+    add("", "95% latency (log scale)", ["95% of answers arrived within this time. Unsent reads are left out.", "Time is counted from the scheduled start of each read. Each gridline is 10 times the one below."], keys, {
       label: "95th percentile latency against reads offered per second", series: P, mode: "x", skipZero: true,
       x: linear(farX(P), short), y: p95.length ? logTime(p95) : linear(1, dec), value: ms, xTitle: "Offered load (reads/s)",
       tip: rateTip(ms, d => [{ value: int(d.l.med.unsent), label: "reads never sent, left out (median)" }]) }),
-    add("", "Queue time after the burst (s)", "Time from the end of the burst to the end of the trial. Times at the queue limit can mean that the driver stopped with reads still unsent.", keys, {
+    add("", "Queue time after the burst (s)", ["Time from the end of the burst to the end of the trial.", "Times at the queue limit can mean that the driver stopped with reads still unsent."], keys, {
       label: "Queue time after the burst against reads offered per second", series: D, mode: "x",
       x: linear(farX(D), short), y: linear(Math.max(.1, top(D)), v => dec(v, 2) + " s"), value: sec, xTitle: "Offered load (reads/s)",
       tip: rateTip(sec, d => [{ value: int(d.l.med.unsent), label: "reads never sent (median)" }]) }),
@@ -707,7 +755,7 @@ function drawCharts() {
           { value: int(d.x), label: "reads/s answered" }, { value: int(d.l.rate), label: "reads/s offered" },
           ...(k === "host" ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
     }),
-    add("full", "Server memory by number of controllers (MiB)", "Peak memory of all server workers added together. Memory shared between workers can be counted more than once.", [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
+    add("full", "Server memory by number of controllers (MiB)", ["Peak memory of all server workers added together.", "Memory shared between workers can be counted more than once."], picked.length === configs.length ? keys : [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
       label: "Server memory against number of controllers", series: M, dots: true, height: 320,
       x: sizes(configs.map(c => c.n)), y: linear(top(M), dec), value: v => dec(v) + " MiB", xTitle: "Simulated controllers (log scale)",
       tip: ([d]) => ({ title: d.q.c.full, lines: [
@@ -786,6 +834,8 @@ function drawMethod() {
 }
 
 /* ---------- start ---------- */
+$("selectAll").addEventListener("click", () => selectConfigs(configs));
+$("resetSelection").addEventListener("click", () => selectConfigs(defaults));
 $("shortQueue").addEventListener("click", () => follow(shortQueue, 50000));
 $("longQueue").addEventListener("click", () => follow(longQueue, 50000));
 $("back").addEventListener("click", () => follow(main, main.loads.at(-1).rate));
