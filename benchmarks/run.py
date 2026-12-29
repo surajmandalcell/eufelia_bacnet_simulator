@@ -101,8 +101,22 @@ def runtime_version(proc):
     return match[1] if match else None
 
 
+def offline_runtime(command, env):
+    # Ask the same app host, including bundled runtimes. An SDK version or
+    # runtimeconfig minimum cannot identify the actual runtime in use.
+    try:
+        result = subprocess.run(command + ["offline", "--runtime-version"], env=env,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode == 0 and re.fullmatch(rb"\d+\.\d+\.\d+(?:\.\d+)?", result.stdout.strip()):
+        return result.stdout.strip().decode("ascii")
+    return None
+
+
 def guard(a, rss, temp):
-    if rss >= a.max_rss_mib:
+    if rss is not None and rss >= a.max_rss_mib:
         raise RuntimeError("RSS limit reached")
     if temp is not None and temp >= a.max_temp_c:
         raise RuntimeError("temperature limit reached")
@@ -115,7 +129,7 @@ def guard(a, rss, temp):
 def usage(proc):
     if proc is None:
         r = resource.getrusage(resource.RUSAGE_CHILDREN)
-        return r.ru_utime + r.ru_stime, r.ru_maxrss / 1024
+        return r.ru_utime + r.ru_stime, r.ru_maxrss / 1024 if r.ru_maxrss else None
     base = Path("/proc") / str(proc.pid)
     fields = (base / "stat").read_text().rsplit(")", 1)[1].split()
     peak = re.search(r"VmHWM:\s+(\d+)", (base / "status").read_text())
@@ -238,7 +252,8 @@ def measure(a, proc, operation, stack, report):
         nonlocal peak, max_temp, next_check
         now = time.monotonic()
         cpu, rss = usage(proc)
-        peak = max(peak, rss)
+        if rss is not None and (peak is None or rss > peak):
+            peak = rss
         temp = temperature()
         if temp is not None:
             max_temp = max(max_temp or temp, temp)
@@ -249,7 +264,7 @@ def measure(a, proc, operation, stack, report):
     try:
         # The setup guard has already checked the host. Keep the first slot
         # free of sensor I/O, especially at high requested rates.
-        if peak >= a.max_rss_mib:
+        if peak is not None and peak >= a.max_rss_mib:
             raise RuntimeError("RSS limit reached")
         while slot < total:
             now = time.monotonic()
@@ -296,11 +311,13 @@ def measure(a, proc, operation, stack, report):
             cpu, rss = usage(proc)
         except (RuntimeError, OSError):
             cpu, rss = None, peak
+        if rss is not None and (peak is None or rss > peak):
+            peak = rss
         driver_cpu = time.process_time() - driver
         report.update(elapsed_s=elapsed, attempted=attempted, delivered=delivered,
                       delivered_per_s=delivered / elapsed, skipped=skipped, late=late,
                       errors=dict(failures), missed_deadlines=skipped + attempted - delivered + late,
-                      latency_ms=quantiles(hist), peak_rss_mib=max(peak, rss), peak_temperature_c=max_temp,
+                      latency_ms=quantiles(hist), peak_rss_mib=peak, peak_temperature_c=max_temp,
                       driver_cpu_pct=100 * driver_cpu / elapsed)
         if scans:
             report["engine_scan_ms"] = quantiles(scans)
@@ -322,6 +339,7 @@ def main():
                   arch=platform.machine(), kernel=platform.release(), cores=os.cpu_count(),
                   memory=read("/proc/meminfo").splitlines()[0], python=platform.python_version(),
                   binary_sha256=digest(path), scheduled=a.rate * a.duration, completed=False,
+                  dotnet_runtime=None, dotnet_runtime_source="unobserved", peak_rss_mib=None,
                   managed_sha256=digest(path.with_suffix(".dll")) if path.with_suffix(".dll").is_file() else None)
     try:
         guard(a, 0, temperature())
@@ -335,6 +353,13 @@ def main():
             report["completed"] = True
     except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as ex:
         report["abort"] = str(ex) or type(ex).__name__
+    # Keep this extra child out of both elapsed time and RUSAGE_CHILDREN.
+    if report["dotnet_runtime"]:
+        report["dotnet_runtime_source"] = "process_maps"
+    elif a.mode in OFFLINE and report.get("attempted"):
+        report["dotnet_runtime"] = offline_runtime(command, env)
+        if report["dotnet_runtime"]:
+            report["dotnet_runtime_source"] = "offline --runtime-version"
     summary = json.dumps(report, indent=2, default=str)
     (a.output / "summary.json").write_text(summary + "\n")
     print(summary)

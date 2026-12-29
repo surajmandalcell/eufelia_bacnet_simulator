@@ -9,14 +9,86 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import run
-from report import check_trial
+from report import check_trial, report as print_report
 from workloads import OFFLINE, Read, fixture, offline_args
 
 
 class HarnessTests(unittest.TestCase):
+    def test_unavailable_runtime_is_not_a_version_guess(self):
+        with patch("run.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=b"SDK 10.0.405")):
+            self.assertIsNone(run.offline_runtime(["dotnet", "sim.dll"], {}))
+        with patch("run.subprocess.run", side_effect=run.subprocess.TimeoutExpired("sim", 5)):
+            self.assertIsNone(run.offline_runtime(["sim"], {}))
+
+    def test_report_marks_missing_rss_without_substituting_zero(self):
+        with tempfile.TemporaryDirectory() as d, patch("builtins.print") as lines:
+            trials = []
+            for i, rss in enumerate((None, 12, 14)):
+                (Path(d) / str(i)).mkdir()
+                settings = dict(mode="scenario", preset="small", points=None, rate=1, duration=1)
+                trials.append(dict(settings=settings, managed_sha256="same", latency_ms={"p99": 10},
+                                   attempted=1, delivered=1, delivered_per_s=1, child_cpu_pct=1,
+                                   driver_cpu_pct=1, peak_rss_mib=rss, late=0, skipped=0))
+            with patch("report.check_trial", side_effect=trials):
+                print_report(Path(d), MagicMock())
+            self.assertEqual(lines.call_args.args[0].split("|")[9].strip(), "–")
+
+    def test_offline_manifest_and_timing(self):
+        # elapsed seconds, exit code, independent version output, expected source
+        cases = [(.01, 0, b"10.0.8\n", "offline --runtime-version"),
+                 (.30, 0, None, "process_maps"),
+                 (.01, 1, b"unknown command", "unobserved")]
+        for duration, code, version, source in cases:
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as d, ExitStack() as stack:
+                clock = [0.]
+                def advance(seconds):
+                    clock[0] += seconds
+
+                def wait(fds, write, error, timeout):
+                    advance(min(timeout, duration - clock[0]))
+                    return (fds if clock[0] >= duration else [], [], [])
+
+                def query(command, **kwargs):
+                    self.assertEqual(command, [str(binary), "offline", "--runtime-version"])
+                    self.assertEqual(clock[0], 1.)
+                    advance(2.)
+                    return SimpleNamespace(returncode=code, stdout=version)
+
+                binary = Path(d) / "sim"
+                binary.touch()
+                a = SimpleNamespace(output=Path(d) / "run", mode="scenario", preset="small",
+                                    workload_args=None, timeout=2, max_rss_mib=140, max_temp_c=100,
+                                    pi=False, duration=1, rate=1)
+                job = MagicMock(pid=42)
+                job.wait.return_value = code
+                job.__enter__.return_value = job
+                accounting = SimpleNamespace(ru_utime=0, ru_stime=0, ru_maxrss=8192 if not code else 0)
+                for name, value in [("options", lambda: (a, binary)), ("time.monotonic", lambda: clock[0]),
+                                    ("time.sleep", advance), ("temperature", lambda: None),
+                                    ("subprocess.Popen", lambda *args, **kwargs: job),
+                                    ("os.pidfd_open", lambda pid: os.open(os.devnull, os.O_RDONLY)),
+                                    ("select.select", wait), ("resource.getrusage", lambda who: accounting),
+                                    ("read", lambda path: "/Microsoft.NETCore.App/10.0.7/libcoreclr.so")]:
+                    stack.enter_context(patch("run." + name, value))
+                probe = stack.enter_context(patch("run.subprocess.run", side_effect=query))
+                stack.enter_context(patch("builtins.print"))
+                self.assertEqual(run.main(), code)
+                result = json.loads((a.output / "summary.json").read_text())
+                self.assertEqual(result["elapsed_s"], 1.)
+                with gzip.open(a.output / "operations.csv.gz", "rt") as stream:
+                    row, = csv.DictReader(stream)
+                    self.assertEqual(int(row["elapsed_us"]), round(duration * 1e6))
+                self.assertEqual(result["dotnet_runtime_source"], source)
+                self.assertEqual(probe.call_count, int(version is not None))
+                self.assertEqual(result["dotnet_runtime"], None if code else "10.0.8" if version else "10.0.7")
+                self.assertEqual(result["peak_rss_mib"], None if code else 8)
+                with (a.output / "resources.csv").open() as stream:
+                    sample, = csv.DictReader(stream)
+                    self.assertEqual(sample["peak_rss_mib"], "" if code else "8.0")
+
     def test_report_distinguishes_late_skipped_and_failed_slots(self):
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)

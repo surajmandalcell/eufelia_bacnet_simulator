@@ -4,6 +4,7 @@ internal static class OfflineCommand
 {
     private const string Usage = """
         eufelia-fieldnode offline COMMAND [options]
+          --runtime-version   Print the actual .NET runtime version and exit
           replay       Play a CSV or Excel history on a shared clock
           forecast     Estimate the next day and week from recorded values
           synthesize   Create a synthetic site template from point histories
@@ -17,6 +18,7 @@ internal static class OfflineCommand
         switch (args)
         {
             case [] or ["--help"] or ["-h"]: Console.WriteLine(Usage); return 0;
+            case ["--runtime-version"]: Console.WriteLine(Environment.Version); return 0;
             case ["replay", .. var replay]: return ReplayCommand.Run(replay);
             case ["forecast", .. var forecast]: return ForecastCommand.Run(forecast);
             case ["synthesize", .. var synthesize]: return SynthesizeCommand.Run(synthesize);
