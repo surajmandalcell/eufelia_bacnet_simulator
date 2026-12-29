@@ -575,14 +575,17 @@ function plot(host, o) {
     const m = Math.min(o.x.ticks.at(-1), o.y.ticks.at(-1));
     svg.append(s("line", { x1: X(0), y1: Y(0), x2: X(m), y2: Y(m), stroke: "var(--ink-3)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
   }
+  // Reveal the plotted data as a unit. Axes and the pointer overlay stay fixed.
+  const marks = s("g", { class: "measurements" });
+  svg.append(marks);
   const pts = [], labels = [];
   for (const q of o.series) {
     const p = q.pts.filter(d => Number.isFinite(d.y) && Number.isFinite(d.x) && !(o.skipZero && d.y <= 0)).map(d => ({ ...d, q, px: X(d.x), py: Y(d.y) }));
     if (!p.length) continue;
-    if (!o.dots && p.length > 1) svg.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    if (!o.dots && p.length > 1) marks.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     for (const d of p) {
-      if (d.hi > d.lo) svg.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
-      svg.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
+      if (d.hi > d.lo) marks.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
+      marks.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
     }
     pts.push(...p);
     if (!q.quiet && !o.ideal) labels.push(p.at(-1));
@@ -592,7 +595,7 @@ function plot(host, o) {
     const text = o.value(d.y), half = text.length * 4.3, x = Math.max(L + half, Math.min(d.px, W - half - 2)), y = d.py - 12;
     if (placed.some(b => Math.abs(b.x - x) < b.half + half + 4 && Math.abs(b.y - y) < 17)) continue;
     placed.push({ x, y, half });
-    svg.append(s("text", { class: "val", x, y, "text-anchor": "middle" }, text));
+    marks.append(s("text", { class: "val", x, y, "text-anchor": "middle" }, text));
   }
 
   const cross = s("line", { y1: T, y2: H - B, stroke: "var(--ink-3)", visibility: "hidden" }), rings = s("g");
@@ -853,5 +856,6 @@ drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); dr
 drawArmCharts();
 })();
 </script>
+<script src="./benchmark_motion.js"></script>
 </body>
 </html>
