@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>ARM64 simulator and Raspberry Pi prototype benchmarks | Eufelia BACnet Simulator</title>
+<title>Benchmark | Eufelia BACnet Simulator</title>
+<link rel="canonical" href="https://surajmandalcell.github.io/eufelia_bacnet_simulator/benchmark.html">
 <meta name="description" content="Charts and raw data from 57 BACnet/IP simulator trials on ARM64 and 82 local model prototype trials on a Raspberry Pi Zero 2 W.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="stylesheet" href="./benchmark.css">
@@ -31,7 +32,7 @@
   <div class="hero wrap" id="arm64">
     <div class="intro">
       <div>
-        <p class="kind">ARM64 simulator benchmark · 57 trials</p>
+        <p class="kind">ARM64 simulator · 57 trials</p>
         <h1>8,620 reads per second with 250 simulated controllers</h1>
         <p class="summary">At a target of 10,000 reads per second, the client skipped about 14% of its scheduled requests. Every request it sent received a valid reply. Many replies arrived after the 0.1 ms deadline.</p>
       </div>
@@ -156,7 +157,7 @@
   <div class="hero wrap">
     <div class="intro">
       <div>
-        <p class="kind">Raspberry Pi prototype benchmark · 82 trials</p>
+        <p class="kind">Raspberry Pi prototype · 82 trials</p>
         <h1>About 20,000 local reads per second on a Raspberry Pi Zero 2 W</h1>
         <p class="summary">With 4,096 models, the Pi returned 95% of reads within 33 ms at a load of 20,000 reads/s. At 50,000 reads/s, clearing a four-second burst took another 5.69 seconds.</p>
       </div>
