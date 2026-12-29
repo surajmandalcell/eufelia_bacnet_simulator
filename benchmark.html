@@ -555,7 +555,7 @@ function plot(host, o) {
       svg.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
     }
     pts.push(...p);
-    if (!q.quiet) labels.push(o.labelMax ? p.reduce((a, b) => b.y > a.y ? b : a) : p.at(-1));
+    if (!q.quiet && !o.ideal) labels.push(p.at(-1));
   }
   const placed = [];
   for (const d of labels) {                                   // skip a label that would sit on another; the tooltip has it
@@ -624,7 +624,7 @@ function drawArmCharts() {
   const percent = v => dec(v) + "%";
   function add(title, note, fields, value, ticks, ideal = false) {
     const series = fields.map(([field, name], i) => ({
-      name, color: COLORS[i], quiet: ideal, pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
+      name, color: COLORS[i], pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
     }));
     const keys = ideal ? [
       { name: "Delivered at " + int(armLoads.at(-1).rate) + " offered: " + value(armLoads.at(-1).delivered), color: series[0].color },
@@ -670,6 +670,9 @@ function drawCharts() {
     ...(extra ? extra(d) : [])]) });
 
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
+  const rateKeys = R.map(({ c, color, pts }) => ({
+    name: c.full + " · peak " + int(Math.max(...pts.map(p => p.y))) + " reads/s", color,
+  }));
   const cpu = [["cpu", "Model server", "Percent of one core. Each worker can use up to 100%."],
     ["driver", "Load driver", "Percent of one core, for the program that sends the reads."],
     ["host", "Server and driver", "Percent of all four cores. Other programs are not included."]];
@@ -681,8 +684,8 @@ function drawCharts() {
   const M = [...configs.filter(c => !state.slots.includes(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Answered rate during the burst (reads/s)", "Points on the dashed line kept pace with the offered load. Points below it had reads waiting in the queue.", [...keys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
-      label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, labelMax: true, height: 380,
+    add("full", "Answered rate during the burst (reads/s)", "Points on the dashed line kept pace with the offered load. Points below it had reads waiting in the queue.", [...rateKeys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
+      label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
     add("", "95% latency (log scale)", "95% of answers arrived within this time, counted from the scheduled time. Each gridline is 10 times the one below. Reads that were never sent are left out.", keys, {
