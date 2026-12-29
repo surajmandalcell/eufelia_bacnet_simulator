@@ -25,7 +25,7 @@
 </div>
 
 <div class="view" id="pi">
-<noscript><p class="wrap empty">The charts on this page need JavaScript. All Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All trials are available as CSV files: <a href="./ceiling.csv" download>Pi Zero 2 W</a> and <a href="./windows.csv" download>Windows + Docker</a>.</p></noscript>
 
 <div id="empty" class="wrap empty" hidden>
   <h2>The results did not load</h2>
@@ -212,6 +212,18 @@ for (const c of configs) {
 const main = configs.find(c => c.group === "Refresh" && c.n === 4096 && c.cadence === 15 && c.workers === 3)
   || configs.find(c => c.group === "load") || configs[0];
 
+/* ---------- on-time loads ---------- */
+const onTime = r => r.completed_window >= .99 * r.offered && !r.unsent && !r.missing;
+// Loads are sorted. Scheduling jitter can affect a lower rate more than a higher one,
+// so the highest passing load says nothing about the loads below it.
+const topLoad = c => c.loads.findLast(l => l.trials.every(onTime));
+const missesBelowTop = c => {
+  const top = topLoad(c);
+  return top ? c.loads.filter(l => l.rate < top.rate && !l.trials.every(onTime)) : [];
+};
+// Rounded down, so a trial under 99% never reads as 99%.
+const onTimeShare = r => (Math.floor(1e4 * r.completed_window / r.offered) / 100).toFixed(2) + "%";
+
 /* Where each scheduled read ended up. The four parts always add up to offered. */
 const fate = r => [
   { name: "Answered during the burst", v: r.completed_window, color: "var(--in)" },
@@ -221,6 +233,13 @@ const fate = r => [
 ];
 const broken = rows.filter(r => r.offered - r.sent !== r.unsent || r.sent - r.completed !== r.missing
   || r.completed_window > r.completed || r.completed_window > r.sent_window || r.sent_window > r.sent);
+
+/* Trials that missed 99% at a load below the highest passing one. Late, unsent and lost stay separate. */
+const missed = new Map(configs.flatMap(c => missesBelowTop(c).map(l => [l, l.trials.filter(r => !onTime(r))])));
+const rest = r => [`${int(r.completed - r.completed_window)} afterwards`, r.unsent && `${int(r.unsent)} never sent`, r.missing && `${int(r.missing)} lost`].filter(Boolean).join(", ");
+const missTips = l => (missed.get(l) || []).map(r => ({ value: onTimeShare(r), label: `of trial ${r.trial} answered during the burst, ${rest(r)}` }));
+const missText = l => (missed.get(l) || []).map(r => ` Trial ${r.trial} missed 99%: ${int(r.completed_window)} of ${int(r.offered)} answered during the burst, ${rest(r)}.`).join("");
+const listed = loads => loads.map(l => int(l.rate)).join(", ").replace(/, (?=[^ ]*$)/, " and ");
 
 /* ---------- tooltip ---------- */
 const tip = $("tip");
@@ -250,17 +269,17 @@ const defaults = [...new Set([main, configs.find(c => c.group === "load")].filte
 const seriesOrder = [...new Set([...defaults, ...configs])];
 const state = { cfg: main, rate: main.loads.at(-1).rate, selected: new Set(defaults), all: false };
 function drawHero() {
-  // Loads are sorted. Scheduling jitter can affect a lower rate more than a higher one.
-  const kept = main.loads.findLast(l => l.trials.every(r =>
-    r.completed_window >= .99 * r.offered && !r.unsent && !r.missing));
+  const kept = topLoad(main), misses = missesBelowTop(main);
   const at50k = c => c.loads.find(l => l.rate === 50000) || c.loads.at(-1);
   const base = kept || main.loads[0], over = at50k(main), long = at50k(longQueue);
+  // The slowest trial at a lower load, when it was slower than every trial at the top load.
+  const slow = main.loads.filter(l => l.rate < base.rate).flatMap(l => l.trials).reduce((a, b) => b.p95 > a.p95 ? b : a, { p95: hi(base.trials, "p95") });
   const time = v => v > 20000 ? ["Over 20", "s"] : v >= 1000 ? [dec(v / 1000, 2), "s"] : v > 0 ? [int(v), "ms"] : ["N/A", null];
   const stat = (name, value, unit, note) => h("div", { class: "stat" }, h("dt", null, name),
     h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
   clear("stats",
-    stat("Top on-time load", kept ? int(kept.rate) : "None", kept ? "reads/s" : null, `≥99% in ${dec(base.med.seconds)} s every trial`),
-    stat("p95 latency", ...time(base.med.p95), `At ${int(base.rate)} reads/s`),
+    stat("Top on-time load", kept ? int(kept.rate) : "None", kept ? "reads/s" : null, `≥99% in ${dec(base.med.seconds)} s every trial` + (misses.length ? `. Not met at ${listed(misses)}.` : "")),
+    stat("p95 latency", ...time(base.med.p95), `At ${int(base.rate)} reads/s` + (slow.rate ? `. Trial ${slow.trial} at ${int(slow.rate)} had ${ms(slow.p95)}.` : "")),
     stat("Combined CPU", dec(base.med.host) + "%", null, `Server and driver at ${int(base.rate)} reads/s`),
     stat("Server memory", dec(base.med.ram), "MiB", `At ${int(base.rate)} reads/s`),
     stat(`Unsent at ${short(over.rate)}/s`, pct(over.med.unsent, over.med.offered), null, `${dec(over.med.grace)} s queue limit`),
@@ -289,11 +308,11 @@ function drawFate() {
     const show = e => {
       const b = e.currentTarget.getBoundingClientRect();
       showTip(e.clientX || b.left + b.width / 2, e.clientY || b.top, `${int(l.rate)} reads/s offered, trial ${r.trial}`,
-        [...parts.map(p => ({ color: p.color, value: int(p.v), label: `${p.name}, ${pct(p.v, r.offered)}` })), { value: int(r.offered), label: "Scheduled in total" }]);
+        [...parts.map(p => ({ color: p.color, value: int(p.v), label: `${p.name}, ${pct(p.v, r.offered)}` })), { value: int(r.offered), label: "Scheduled in total" }, ...missTips(l)]);
     };
     return h("button", {
       type: "button", class: "row num", "aria-pressed": String(state.cfg === main && state.rate === l.rate),
-      "aria-label": `${int(l.rate)} reads per second offered, ${int(r.rps)} answered. ` + parts.map(p => `${p.name}: ${int(p.v)}`).join(". "),
+      "aria-label": `${int(l.rate)} reads per second offered, ${int(r.rps)} answered. ` + parts.map(p => `${p.name}: ${int(p.v)}`).join(". ") + "." + missText(l),
       onclick: () => follow(main, l.rate, matchMedia("(max-width: 1080px)").matches && "detail"), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
     }, h("b", null, int(l.rate)), bar(parts, scheduledMost, pct(r.completed_window, r.offered)), h("b", null, int(r.rps)));
   }));
@@ -335,7 +354,7 @@ function drawBurst() {
   $("story").textContent = story.trim();
   $("which").textContent = `${c.name}, ${dec(r.grace)} s queue limit. ` + (l.trials.length > 1
     ? `Trial ${r.trial} of ${l.trials.length}, with the median answered rate of ${int(r.rps)} reads/s.`
-    : `The only trial at this load answered ${int(r.rps)} reads/s.`);
+    : `The only trial at this load answered ${int(r.rps)} reads/s.`) + missText(l);
 
   clear("stages",
     stage(`When the ${S} burst ended`, "Reads shown in gray could still be answered.", [
@@ -448,6 +467,9 @@ function plot(host, o) {
     pts.push(...p);
     if (!q.quiet && !o.ideal) labels.push(p.at(-1));
   }
+  // Hollow points go on top, so another configuration at the same load cannot cover them.
+  if (o.mode === "x") for (const d of pts) if (missed.has(d.l))
+    layer.append(s("circle", { class: "missed", "data-color": d.q.color, cx: d.px, cy: d.py, r: 4.5, fill: "#fff", stroke: d.q.color, "stroke-width": 2 }));
   const placed = [];
   for (const d of labels) {                                   // skip a label that would sit on another; the tooltip has it
     const text = o.value(d.y), half = text.length * 4.3, x = Math.max(L + half, Math.min(d.px, W - half - 2)), y = d.py - 12;
@@ -507,8 +529,8 @@ function figure(cls, title, note, keys) {
     }
   }
   for (const k of keys) {
-    const swatch = h("i", { style: k.dashed ? "border-top: 2px dashed " + k.color : "background:" + k.color });
-    if (k.dashed || k.color === "#b3bbc5" || keys.filter(entry => !entry.dashed).length < 2) {
+    const swatch = h("i", k.ring ? { class: "ring" } : { style: k.dashed ? "border-top: 2px dashed " + k.color : "background:" + k.color });
+    if (k.dashed || k.ring || k.color === "#b3bbc5" || keys.filter(entry => !entry.dashed && !entry.ring).length < 2) {
       legend.append(h("span", null, swatch, k.name));
       continue;
     }
@@ -545,16 +567,19 @@ function drawCharts() {
       title: int(hit[0].x) + " reads/s offered" + (compact ? " · medians" : ""),
       lines: hit.flatMap(d => {
         const result = { color: d.q.color, value: value(d.y), label: d.q.c.shortName };
-        if (compact) return [result];
+        if (compact) return [result, ...missTips(d.l)];
         return [result, {
           value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi),
           label: "across " + plural(d.l.trials.length, "trial"),
-        }, ...(extra ? extra(d) : [])];
+        }, ...(extra ? extra(d) : []), ...missTips(d.l)];
       }),
     };
   };
 
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
+  const marked = picked.some(p => p.c.loads.some(l => missed.has(l)));
+  const byLoad = marked ? [...keys, { name: "Under 99% in a trial, though a higher load passed", ring: true }] : keys;
+  const hollow = marked ? " A hollow point marks a load where a trial answered under 99% during the burst, although a higher load passed." : "";
   const peaks = R.map(({ c, pts }) =>
     c.shortName + " · " + int(Math.max(...pts.map(p => p.y)))).join("\n");
   const combined = isWindows ? "of total CPU capacity" : "of all four cores";
@@ -569,15 +594,15 @@ function drawCharts() {
   const M = [...configs.filter(c => !state.selected.has(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Throughput (reads/s)", "Replies during the burst. Points show medians and vertical lines show trial ranges.\n\nPeak reads/s\n" + peaks, [...keys, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
+    add("full", "Throughput (reads/s)", "Replies during the burst. Points show medians and vertical lines show trial ranges." + hollow + "\n\nPeak reads/s\n" + peaks, [...byLoad, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
       label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
-    add("", "95% latency (log scale)", ["95% of answers arrived within this time. Unsent reads are left out.", "Time is counted from the scheduled start of each read. Each gridline is 10 times the one below."], keys, {
+    add("", "95% latency (log scale)", ["95% of answers arrived within this time. Unsent reads are left out.", "Time is counted from the scheduled start of each read. Each gridline is 10 times the one below." + hollow], byLoad, {
       label: "95th percentile latency against reads offered per second", series: P, mode: "x", skipZero: true,
       x: linear(farX(P), short), y: p95.length ? logTime(p95) : linear(1, dec), value: ms, xTitle: "Offered load (reads/s)",
       tip: rateTip(ms, d => [{ value: int(d.l.med.unsent), label: "reads never sent, left out (median)" }]) }),
-    add("", "Queue time after the burst (s)", ["Time from the end of the burst to the end of the trial.", "Times at the queue limit can mean that the driver stopped with reads still unsent."], keys, {
+    add("", "Queue time after the burst (s)", ["Time from the end of the burst to the end of the trial.", "Times at the queue limit can mean that the driver stopped with reads still unsent." + hollow], byLoad, {
       label: "Queue time after the burst against reads offered per second", series: D, mode: "x",
       x: linear(farX(D), short), y: linear(Math.max(.1, top(D)), v => dec(v, 2) + " s"), value: sec, xTitle: "Offered load (reads/s)",
       tip: rateTip(sec, d => [{ value: int(d.l.med.unsent), label: "reads never sent (median)" }]) }),
@@ -659,6 +684,8 @@ function drawMethod() {
   list("limits", data.limits || []);
   list("defs", [
     ["Offered load", "Reads scheduled per second, whether or not the server keeps pace."],
+    ["Lower loads", "The top on-time load is the highest tested rate that passed. It does not promise the same result at every lower rate. "
+      + (missed.size ? "Hollow chart points mark the lower tested rates where a trial missed 99%." : "On this platform, every lower rate tested in the same configuration also passed.")],
     ["Queue", "Each worker takes up to 64 reads at once. The rest wait in the driver until there is room."],
     ["Queue limit", "How long the driver may keep sending queued reads after the burst. It then waits up to 2 s for the remaining answers."],
     ["Answered rate", "Answers received during the burst, divided by its length. Later answers do not raise this rate."],
