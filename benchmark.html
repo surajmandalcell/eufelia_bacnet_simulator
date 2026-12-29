@@ -6,179 +6,69 @@
 <meta name="color-scheme" content="light">
 <title>Benchmark | Eufelia BACnet Simulator</title>
 <link rel="canonical" href="https://surajmandalcell.github.io/eufelia_bacnet_simulator/benchmark.html">
-<meta name="description" content="Charts and raw data from 57 BACnet/IP simulator trials on ARM64 and 82 local model prototype trials on a Raspberry Pi Zero 2 W.">
+<meta name="description" content="Throughput, latency, CPU and memory for the same local model prototype on Raspberry Pi Zero 2 W and Docker on Windows.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="stylesheet" href="./benchmark.css">
-<style>
-.top .wrap, .top nav { flex-wrap: wrap; }
-@media (min-width: 561px) {
-  #arm64, #pi { scroll-margin-top: 72px; }
-}
-</style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./"><img src="./eufelia.svg" width="24" height="24" alt="">Eufelia BACnet Simulator</a>
-    <nav aria-label="Project">
-      <a href="#arm64">ARM64 simulator</a>
-      <a href="#pi">Pi prototype</a>
-      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
-    </nav>
+    <nav class="tabs" id="tabs" aria-label="Benchmark"><a href="./benchmark.html" id="piTab" aria-current="page">Pi Zero 2 W</a><a href="./benchmark.html?platform=windows" id="windowsTab" hidden>Windows + Docker</a></nav>
+    <a class="repo" href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
   </div>
 </header>
 
 <main>
-  <div class="hero wrap" id="arm64">
-    <div class="intro">
-      <div>
-        <p class="kind">ARM64 simulator · 57 trials</p>
-        <h1>8,620 reads per second with 250 simulated controllers</h1>
-        <p class="summary">At a target of 10,000 reads per second, the client skipped about 14% of its scheduled requests. Every request it sent received a valid reply. Many replies arrived after the 0.1 ms deadline.</p>
-      </div>
-      <aside class="scope" aria-labelledby="setup">
-        <h2 id="setup">Test setup and scope</h2>
-        <dl>
-          <div><dt>Software</dt><dd>Eufelia BACnet Simulator · .NET 10</dd></div>
-          <div><dt>Computer</dt><dd>ARM Neoverse-N1 virtual machine with four CPUs and 23.4 GiB RAM</dd></div>
-          <div><dt>Transport</dt><dd>BACnet/IP on loopback</dd></div>
-          <div><dt>One read</dt><dd>Four values from one routed station while the full site ran</dd></div>
-          <div><dt>Duration</dt><dd>Three 20-second trials per load</dd></div>
-          <div><dt>Other test</dt><dd><a href="#pi">Raspberry Pi Zero 2 W prototype · 82 trials</a></dd></div>
-        </dl>
-      </aside>
-    </div>
-    <dl class="stats">
-      <div class="stat"><dt>Values per second</dt><dd class="value">34,480</dd><dd class="note">Four values per successful read</dd></div>
-      <div class="stat"><dt>Simulator CPU</dt><dd class="value">60.9%</dd><dd class="note">The client used the other 39.1% of the same core</dd></div>
-      <div class="stat"><dt>Peak simulator memory</dt><dd class="value">65.0<small>MiB</small></dd><dd class="note">Resident memory at the highest load</dd></div>
-      <div class="stat"><dt>99th percentile latency</dt><dd class="value">0.163<small>ms</small></dd><dd class="note">Round trip for successful reads</dd></div>
-    </dl>
-    <div class="fate">
-      <h2>How many scheduled reads did the client complete?</h2>
-      <p class="sub">The driver kept one request outstanding. When it fell behind, it skipped expired slots. Late replies still count as delivered.</p>
-      <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
-      <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
-      <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
-      <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
-      <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
-      <p class="hint">These short trials measure a client and server sharing one core. The server’s independent limit, sustained operating rate and Raspberry Pi capacity remain unknown.</p>
-    </div>
-  </div>
-  <section class="block" id="armChartsSection" hidden>
-    <div class="wrap">
-      <h2>ARM64 performance by offered load</h2>
-      <p class="lede">Each point shows the median of three 20-second trials with 250 controllers and four values per read. Hover, tap or use the arrow keys to inspect each load.</p>
-      <div class="charts" id="armCharts"></div>
-    </div>
-  </section>
-
-  <section class="block">
-    <div class="wrap">
-      <h2>Short trials on the merged build</h2>
-      <p class="lede">Across nine read trials, all 949,184 attempted requests succeeded. Of those replies, 426,713 were late. The client skipped 100,816 slots. Six more trials measured forecast jobs.</p>
-      <div class="scroll" role="region" aria-label="Merged build results" tabindex="0">
-<table aria-label="Merged build results" id="armResults">
-<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
-<tbody>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>2,500</td><td>2,400.13</td><td>49.7</td><td>14.2</td><td>65.0</td><td>0.642</td><td>779</td><td>1,996</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>5,000</td><td>4,731.32</td><td>63.8</td><td>25.5</td><td>65.1</td><td>0.181</td><td>10,089</td><td>5,371</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>10,000</td><td>8,620.08</td><td>60.9</td><td>39.1</td><td>65.0</td><td>0.163</td><td>134,793</td><td>27,593</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>21.6</td><td>0.1</td><td>42.5</td><td>229.917</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>28.0</td><td>0.1</td><td>43.6</td><td>300.800</td><td>0</td><td>0</td><td>0</td></tr>
-</tbody>
-</table>
+<div class="wrap title">
+  <h1>Benchmark</h1>
 </div>
-      <p class="hint">Each row shows medians from three trials. Failed counts all failures across the three. Scroll horizontally for all columns.</p>
-      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Download 15 trials (ZIP)</a><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a></p>
-    </div>
-  </section>
-  <section class="block">
-    <div class="wrap">
-      <h2>One-minute trials on the earlier build</h2>
-      <p class="lede">Across 18 live trials, all 749,602 attempted requests succeeded. Of those replies, 6,066 arrived late. The client skipped 6,398 slots.</p>
-      <div class="scroll" role="region" aria-label="One-minute results" tabindex="0">
-<table aria-label="One-minute results">
-<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
-<tbody>
-<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.0</td><td>1.1</td><td>52.7</td><td>0.708</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>1,000</td><td>992.66</td><td>19.4</td><td>6.8</td><td>54.3</td><td>0.490</td><td>458</td><td>440</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>small</td><td>4</td><td>60</td><td>1,000</td><td>991.69</td><td>19.7</td><td>7.8</td><td>54.6</td><td>0.547</td><td>492</td><td>498</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.2</td><td>1.0</td><td>67.1</td><td>1.799</td><td>3</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>1,000</td><td>989.66</td><td>19.1</td><td>7.0</td><td>68.6</td><td>0.520</td><td>550</td><td>620</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>60</td><td>1,000</td><td>989.86</td><td>20.4</td><td>7.4</td><td>69.0</td><td>0.629</td><td>536</td><td>608</td><td>0</td></tr>
-<tr class="d"><th scope="row">engine</th><td>small</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>0.5</td><td>0.1</td><td>44.1</td><td>0.804</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">engine</th><td>large</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>2.5</td><td>0.2</td><td>50.6</td><td>7.780</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">replay</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>8.5</td><td>0.1</td><td>32.5</td><td>280.998</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">replay</th><td>large</td><td>–</td><td>60</td><td>1</td><td>0.11</td><td>5.4</td><td>0.2</td><td>39.1</td><td>8,793.363</td><td>7</td><td>53</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>20.3</td><td>0.1</td><td>40.8</td><td>217.076</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>25.5</td><td>0.1</td><td>42.2</td><td>269.208</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">scenario</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>21.3</td><td>0.1</td><td>39.3</td><td>232.984</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">scenario</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>36.4</td><td>0.1</td><td>40.5</td><td>411.020</td><td>0</td><td>0</td><td>0</td></tr>
-</tbody>
-</table>
-</div>
-      <p class="hint">These runs preceded corrections to history aggregation, timestamp rounding and seed compilation. Use the short trials above for the latest forecast measurements.</p>
-      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Download 42 trials (ZIP)</a></p>
-    </div>
-  </section>
-  <section class="block">
-    <div class="wrap">
-      <h2>How to read the results</h2>
-      <div class="method">
-        <div><h3>Workloads</h3><dl>
-          <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values.</dd></div>
-          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Median p99 scan times were 0.180 ms and 6.781 ms. The table also includes communication with the driver.</dd></div>
-          <div><dt>Replay</dt><dd>At maximum clock speed, 100 recorded days take about 8.64 seconds to play. Each large trial completed seven jobs while the CPU spent much of its time waiting for the clock.</dd></div>
-          <div><dt>Forecast</dt><dd>Each job fits one synthetic series of 35 or 100 days. This measures processing cost. Forecast accuracy requires independent building data.</dd></div>
-          <div><dt>Scenario</dt><dd>Each job compares one day of normal and alternate weather across 10 or 48 zones.</dd></div>
-        </dl></div>
-        <div><h3>Measurement method</h3><dl>
-          <div><dt>Throughput</dt><dd>Successful reads, scans or whole offline jobs per second. A failed operation is a timeout, invalid reply or unsuccessful job.</dd></div>
-          <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. Higher targets give the client less time before a reply counts as late.</dd></div>
-          <div><dt>Resources</dt><dd>CPU percentages refer to one logical core. Each driver shared a core with its child process. Other trials ran concurrently on separate cores. The host exposed no temperature sensor.</dd></div>
-          <div><dt>Host</dt><dd>Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
-          <div><dt>Reproduction</dt><dd>Follow the <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks">benchmark guide</a>. For the merged build, repeat each four-point load three times on CPU 1. Run three 30-second forecast trials per size at one job/s on CPU 0.</dd></div>
-        </dl></div>
-      </div>
-      <p class="legend"><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">ARM64 results on GitHub</a></p>
-    </div>
-  </section>
 
-<div id="pi">
-<noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+<div class="view" id="pi">
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
 
 <div id="empty" class="wrap empty" hidden>
-  <h1>The results did not load</h1>
-  <p class="summary">All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
+  <h2>The results did not load</h2>
+  <p>All trials are available as a <a href="./ceiling.csv" data-csv download>CSV file</a>.</p>
 </div>
 
 <div id="report" hidden>
-  <div class="hero wrap">
-    <div class="intro">
-      <div>
-        <p class="kind">Raspberry Pi prototype · 82 trials</p>
-        <h1>About 20,000 local reads per second on a Raspberry Pi Zero 2 W</h1>
-        <p class="summary">With 4,096 models, the Pi returned 95% of reads within 33 ms at a load of 20,000 reads/s. At 50,000 reads/s, clearing a four-second burst took another 5.69 seconds.</p>
-      </div>
-      <aside class="scope" aria-labelledby="scopeTitle">
-        <h2 id="scopeTitle">Test setup and scope</h2>
-        <dl>
-          <div><dt>Tested</dt><dd>A separate, isolated Python and C model prototype</dd></div>
-          <div><dt>Computer</dt><dd>One Raspberry Pi Zero 2 W</dd></div>
-          <div><dt>Transport</dt><dd>Local Unix sockets, no network</dd></div>
-          <div><dt>One read</dt><dd>A JSON reply with ten values</dd></div>
-          <div><dt>Raw data</dt><dd><a href="./ceiling.csv" download>Download CSV</a></dd></div>
-          <div><dt>Other test</dt><dd><a href="#arm64">.NET simulator throughput and BACnet/IP rates on ARM64</a></dd></div>
-        </dl>
-      </aside>
-    </div>
-
+  <div class="wrap">
+    <p class="context" id="context">Local model prototype · Unix sockets · 4,096 controllers · 10 values per read</p>
     <dl class="stats" id="stats"></dl>
+  </div>
 
+  <section class="block" id="compare">
+    <div class="wrap">
+      <div class="head picker">
+        <h2>Configurations</h2>
+        <button type="button" class="plain" id="pickerToggle" aria-controls="groups" aria-expanded="false">Configurations</button>
+        <div class="actions">
+          <span class="lab num" id="count" aria-live="polite"></span>
+          <button class="plain" type="button" id="selectAll">Select all</button>
+          <button class="plain" type="button" id="resetSelection">Reset</button>
+        </div>
+      </div>
+      <div class="opts" id="groups" role="group" aria-label="Test configurations in the charts"></div>
+      <div class="charts" id="charts"></div>
+    </div>
+  </section>
+
+  <section class="block" id="burst">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2>Read delivery</h2>
+          <p class="sub" id="fateSub"></p>
+        </div>
+        <div class="actions">
+          <button class="plain" id="back" type="button">Back to the main load test</button>
+          <span class="lab" id="queueLab">Queue limit at 50,000 reads/s</span>
+          <div class="steps num" role="group" aria-labelledby="queueLab"><button id="shortQueue" type="button">3 s</button><button id="longQueue" type="button">12 s</button></div>
+        </div>
+      </div>
+      <div class="split">
     <div class="fate">
-      <h2>How much work remained after each burst?</h2>
-      <p class="sub" id="fateSub"></p>
       <div class="legend" id="fateLegend"></div>
       <div class="rowhead"><span>Offered<small>reads/s</small></span><span>Outcome of all scheduled reads<small>number of reads</small></span><span>Answered<small>reads/s</small></span></div>
       <div class="rows">
@@ -187,79 +77,49 @@
         <div class="rules over" aria-hidden="true"><div id="mark"></div></div>
       </div>
       <div class="axis num" aria-hidden="true"><div id="axis"></div></div>
-      <p class="hint">The percentage in each bar is the share answered during the burst. The answered rate counts those replies only. Select a load to see its reads in detail.</p>
     </div>
-  </div>
-
-  <section class="block burst" id="burst">
-    <div class="wrap">
-      <h2>One burst in detail</h2>
-      <p class="lede" id="burstCfg"></p>
-      <div class="pick">
-        <div><p class="lab" id="loadLab">Offered load (reads/s)</p><div class="steps loads num" id="loads" role="group" aria-labelledby="loadLab"></div></div>
-        <div><p class="lab" id="queueLab">Queue limit at 50,000 reads/s</p><div class="steps num" role="group" aria-labelledby="queueLab">
-          <button id="shortQueue" type="button">3 s</button><button id="longQueue" type="button">12 s</button>
-        </div></div>
-        <button class="plain" id="back" type="button">Back to the main load test</button>
-      </div>
+    <div class="detail" id="detail">
+      <div class="steps loads num" id="loads" role="group" aria-label="Offered load in reads per second"></div>
       <p class="story" id="story" aria-live="polite"></p>
       <p class="which" id="which"></p>
       <div id="stages"></div>
-      <dl class="facts" id="facts"></dl>
+    </div>
+      </div>
+      <dl class="facts num" id="facts"></dl>
     </div>
   </section>
 
-  <section class="block">
+  <section class="block data" id="data">
     <div class="wrap">
-      <h2>Compare the test configurations</h2>
-      <p class="lede">Each point shows the median. Vertical lines show the range of trials. When two configurations overlap, hover or tap the point to see both results.</p>
-      <div class="groups" id="groups"></div>
-      <p class="count" id="count" aria-live="polite"></p>
-      <div class="charts" id="charts"></div>
-    </div>
-  </section>
-
-  <section class="block">
-    <div class="wrap">
-      <div class="tools">
+      <div class="head">
+        <h2>Tables, method and downloads</h2>
+        <a class="plain num" id="download" href="./ceiling.csv" data-csv download>Download CSV</a>
+      </div>
+      <div class="item">
+      <div class="head">
         <div>
-          <h2>Results by load</h2>
-          <p class="lede">Each row shows the medians for one load. If the worst trial had more unsent or lost reads than the median, its count follows in brackets.</p>
+          <h3 id="tableTitle">Results by load</h3>
+          <p class="sub">Medians for each load. Brackets show the worst trial when it had more unsent or lost reads. Select a load to show its burst above.</p>
         </div>
         <div class="steps" role="group" aria-label="Rows in the table">
           <button type="button" id="tSel">Selected</button><button type="button" id="tAll">All configurations</button>
         </div>
       </div>
       <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Result table"><table id="table"></table></div>
-    </div>
-  </section>
-
-  <section class="block">
-    <div class="wrap">
-      <h2>Method and definitions</h2>
-      <p class="lede">These results describe short bursts on one small computer. Use them to compare the tested model configurations, not to size a BACnet network or a production system.</p>
-      <div class="method">
-        <div><h3>Method and limits</h3><dl id="limits"></dl></div>
-        <div><h3>Definitions</h3><dl id="defs"></dl></div>
       </div>
+      <div class="item method"><h3>Method and limits</h3><dl id="limits"></dl></div>
+      <div class="item method"><h3>Definitions</h3><dl id="defs"></dl></div>
     </div>
   </section>
 </div>
 </div>
 </main>
 
-<footer class="foot">
-  <div class="wrap">
-    <span>ARM64 simulator · 57 trials · Pi prototype · 82 trials, 34 columns</span>
-    <nav aria-label="Footer">
-      <a href="./ceiling.csv" download>Download ceiling.csv</a>
-      <a href="./">Simulator home</a>
-      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
-    </nav>
-  </div>
-</footer>
 <div id="tip" role="status"></div>
 
+<script>
+const WINDOWS_DATA = {"limits":[["Scope","This Python and C prototype models controllers in Docker on Windows using WSL 2. Reads use private Unix sockets with external networking disabled. The test measures local simulation and JSON responses, excluding BACnet/IP and the .NET server."],["Workload","Each read returns ten values from one controller. Occupancy, air flow, temperature and power change together. The model retains 60 updates per controller."],["Trials","Three bursts per load across nine configurations. Each set runs in ascending, descending and ascending order. The charts show medians and the range across all three trials."],["Top on-time load","The highest tested rate at which every trial returned at least 99% of the scheduled reads during the burst and answered the rest afterwards. This is a short-burst result."],["CPU","The server and load generator share a Docker quota of 60% of available CPU capacity. Figures use process CPU time over the full burst and drain, divided by total logical CPU capacity. Timing at the quota boundary can produce readings slightly above 60%."],["Memory","Server memory sums the peak resident size of each worker. Shared pages may count more than once. The load generator and Docker overhead are excluded."],["Latency","Elapsed time starts when a read was scheduled and includes time spent waiting in the queue. Values are rounded up to the next millisecond."],["Environment","The Windows machine was shared. Android emulator tests ran during part of the benchmark. Two partial batches overlapped new Android builds and were discarded. The replacement ran after compilation finished."]],"rows":[{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":4.4077,"ram":51.3281,"driver":2.2336,"host":6.6413,"updates":16384,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":25,"p50":1,"p95":1,"p99":7,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":1,"rps":5999.75,"cpu":16.6797,"ram":51.3281,"driver":8.3573,"host":25.037,"updates":16384,"overdue":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":134,"p50":1,"p95":3,"p99":11,"drain":0,"elapsed":4,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999,"cpu":23.0842,"ram":51.6406,"driver":9.3103,"host":32.3946,"updates":16384,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":39996,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":90,"p50":1,"p95":3,"p99":6,"drain":0.0017,"elapsed":4.0017,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":1,"rps":13999.5,"cpu":27.2509,"ram":51.6406,"driver":11.0421,"host":38.2929,"updates":16384,"overdue":0,"offered":56000,"sent_window":55999,"completed_window":55998,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":751,"p50":1,"p95":10,"p99":29,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17999.75,"cpu":31.7984,"ram":51.6406,"driver":12.7841,"host":44.5825,"updates":16384,"overdue":0,"offered":72000,"sent_window":71999,"completed_window":71999,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":1209,"late1000":0,"peak_queue":2396,"p50":1,"p95":24,"p99":115,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":21998.75,"cpu":34.847,"ram":51.6406,"driver":14.085,"host":48.932,"updates":16384,"overdue":0,"offered":88000,"sent_window":87998,"completed_window":87995,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":227,"p50":1,"p95":2,"p99":4,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":29996.25,"cpu":39.4385,"ram":51.6406,"driver":13.6939,"host":53.1325,"updates":16384,"overdue":0,"offered":120000,"sent_window":120000,"completed_window":119985,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":680,"p50":1,"p95":4,"p99":14,"drain":0.0009,"elapsed":4.0009,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":49311.75,"cpu":47.4199,"ram":51.6406,"driver":10.3818,"host":57.8017,"updates":16792,"overdue":0,"offered":200000,"sent_window":197383,"completed_window":197247,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":3053,"p50":4,"p95":55,"p99":78,"drain":0.0845,"elapsed":4.0845,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":49034,"cpu":47.4919,"ram":51.6406,"driver":9.7324,"host":57.2244,"updates":17408,"overdue":0,"offered":200000,"sent_window":196328,"completed_window":196136,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":4726,"late1000":0,"peak_queue":4617,"p50":10,"p95":88,"p99":157,"drain":0.2346,"elapsed":4.2346,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":29997.75,"cpu":40.644,"ram":51.6406,"driver":13.4877,"host":54.1318,"updates":16384,"overdue":0,"offered":120000,"sent_window":119999,"completed_window":119991,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1264,"p50":1,"p95":23,"p99":35,"drain":0.0007,"elapsed":4.0007,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":21999.5,"cpu":35.4684,"ram":51.6406,"driver":14.7542,"host":50.2226,"updates":16384,"overdue":0,"offered":88000,"sent_window":88000,"completed_window":87998,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":645,"p50":1,"p95":2,"p99":14,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17999.25,"cpu":32.9133,"ram":51.6406,"driver":14.325,"host":47.2383,"updates":16384,"overdue":0,"offered":72000,"sent_window":71999,"completed_window":71997,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1037,"p50":1,"p95":26,"p99":46,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":2,"rps":13999.25,"cpu":27.9449,"ram":51.6406,"driver":12.7305,"host":40.6754,"updates":16384,"overdue":0,"offered":56000,"sent_window":56000,"completed_window":55997,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":212,"p50":1,"p95":3,"p99":8,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.25,"cpu":24.2612,"ram":51.6406,"driver":10.8598,"host":35.1211,"updates":16384,"overdue":0,"offered":40000,"sent_window":39999,"completed_window":39997,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":411,"p50":1,"p95":17,"p99":28,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":2,"rps":5999.5,"cpu":20.7619,"ram":51.6406,"driver":10.2885,"host":31.0505,"updates":16384,"overdue":0,"offered":24000,"sent_window":24000,"completed_window":23998,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":192,"p50":1,"p95":15,"p99":23,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":5.1581,"ram":51.6406,"driver":2.6124,"host":7.7705,"updates":16384,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":24,"p50":1,"p95":1,"p99":5,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":4.0221,"ram":51.6406,"driver":2.0959,"host":6.118,"updates":16384,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":3,"rps":5999.75,"cpu":15.5647,"ram":51.6406,"driver":8.4172,"host":23.982,"updates":16384,"overdue":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":130,"p50":1,"p95":2,"p99":15,"drain":0,"elapsed":4,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9998.5,"cpu":21.944,"ram":51.6406,"driver":10.998,"host":32.942,"updates":16384,"overdue":0,"offered":40000,"sent_window":39996,"completed_window":39994,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":185,"p50":1,"p95":2,"p99":6,"drain":0.0003,"elapsed":4.0003,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":3,"rps":13997,"cpu":30.1299,"ram":51.6406,"driver":12.0513,"host":42.1812,"updates":16384,"overdue":0,"offered":56000,"sent_window":55995,"completed_window":55988,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":398,"p50":1,"p95":4,"p99":11,"drain":0.0003,"elapsed":4.0003,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17997.25,"cpu":32.7992,"ram":51.6406,"driver":10.0855,"host":42.8847,"updates":16384,"overdue":0,"offered":72000,"sent_window":71998,"completed_window":71989,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":98,"late1000":0,"peak_queue":1579,"p50":2,"p95":28,"p99":61,"drain":0.0016,"elapsed":4.0016,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":21996.5,"cpu":34.5332,"ram":51.6406,"driver":10.3404,"host":44.8736,"updates":16384,"overdue":0,"offered":88000,"sent_window":87993,"completed_window":87986,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":352,"p50":1,"p95":4,"p99":9,"drain":0.001,"elapsed":4.001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":29997.25,"cpu":38.0547,"ram":51.6406,"driver":11.2333,"host":49.288,"updates":16384,"overdue":0,"offered":120000,"sent_window":119999,"completed_window":119989,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":882,"p50":1,"p95":5,"p99":18,"drain":0.0006,"elapsed":4.0006,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":49975.5,"cpu":46.3985,"ram":51.6406,"driver":10.0486,"host":56.447,"updates":16590,"overdue":0,"offered":200000,"sent_window":199968,"completed_window":199902,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":15011,"late1000":0,"peak_queue":6598,"p50":2,"p95":120,"p99":149,"drain":0.0072,"elapsed":4.0072,"group":"load"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":4.5802,"ram":51.0703,"driver":2.5006,"host":7.0808,"updates":1092,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9997.5,"cpu":25.3738,"ram":51.0703,"driver":9.7197,"host":35.0935,"updates":1092,"overdue":0,"offered":40000,"sent_window":39994,"completed_window":39990,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":351,"p50":1,"p95":15,"p99":28,"drain":0.0014,"elapsed":4.0014,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17876.5,"cpu":31.5436,"ram":51.0703,"driver":10.0299,"host":41.5735,"updates":1097,"overdue":0,"offered":72000,"sent_window":71698,"completed_window":71506,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1142,"p50":1,"p95":12,"p99":49,"drain":0.0364,"elapsed":4.0364,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":1,"rps":19999.75,"cpu":29.0612,"ram":51.2266,"driver":8.5708,"host":37.6321,"updates":1092,"overdue":0,"offered":80000,"sent_window":80000,"completed_window":79999,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":567,"late1000":0,"peak_queue":1822,"p50":2,"p95":54,"p99":96,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":21996,"cpu":28.9637,"ram":51.2266,"driver":8.1294,"host":37.0932,"updates":1092,"overdue":0,"offered":88000,"sent_window":88000,"completed_window":87984,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1675,"p50":2,"p95":50,"p99":81,"drain":0.0023,"elapsed":4.0023,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":29999,"cpu":40.6127,"ram":51.2266,"driver":12.8774,"host":53.4902,"updates":1093,"overdue":0,"offered":120000,"sent_window":119998,"completed_window":119996,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2016,"p50":1,"p95":13,"p99":60,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":49966.75,"cpu":49.9444,"ram":51.2266,"driver":10.1342,"host":60.0786,"updates":1092,"overdue":0,"offered":200000,"sent_window":199987,"completed_window":199867,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1201,"p50":2,"p95":17,"p99":24,"drain":0.0033,"elapsed":4.0033,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":49603,"cpu":49.5678,"ram":51.2266,"driver":10.243,"host":59.8107,"updates":1107,"overdue":0,"offered":200000,"sent_window":198604,"completed_window":198412,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":9115,"late1000":0,"peak_queue":5943,"p50":8,"p95":96,"p99":168,"drain":0.0444,"elapsed":4.0444,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":29995.25,"cpu":42.1964,"ram":51.2266,"driver":12.8575,"host":55.0539,"updates":1092,"overdue":0,"offered":120000,"sent_window":120000,"completed_window":119981,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":5238,"late1000":0,"peak_queue":4152,"p50":1,"p95":93,"p99":151,"drain":0.0003,"elapsed":4.0003,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":21999.5,"cpu":35.5717,"ram":51.2266,"driver":14.4784,"host":50.0501,"updates":1092,"overdue":0,"offered":88000,"sent_window":87999,"completed_window":87998,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":612,"p50":1,"p95":2,"p99":12,"drain":0.0008,"elapsed":4.0008,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":2,"rps":19997.25,"cpu":28.5387,"ram":51.2266,"driver":9.4475,"host":37.9862,"updates":1093,"overdue":0,"offered":80000,"sent_window":80000,"completed_window":79989,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":478,"p50":1,"p95":8,"p99":17,"drain":0.0049,"elapsed":4.0049,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17997.75,"cpu":26.73,"ram":51.2266,"driver":8.5769,"host":35.307,"updates":1092,"overdue":0,"offered":72000,"sent_window":72000,"completed_window":71991,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":672,"p50":1,"p95":19,"p99":32,"drain":0.0003,"elapsed":4.0003,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999,"cpu":21.2373,"ram":51.2266,"driver":7.5905,"host":28.8278,"updates":1092,"overdue":0,"offered":40000,"sent_window":39999,"completed_window":39996,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":609,"p50":1,"p95":16,"p99":41,"drain":0.0007,"elapsed":4.0007,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":5.0285,"ram":51.2266,"driver":2.7132,"host":7.7417,"updates":1092,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":22,"p50":1,"p95":7,"p99":15,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":4.7288,"ram":51.2266,"driver":2.2101,"host":6.9389,"updates":1093,"overdue":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":18,"p50":1,"p95":5,"p99":10,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9997.75,"cpu":20.281,"ram":51.2266,"driver":7.3605,"host":27.6415,"updates":1100,"overdue":0,"offered":40000,"sent_window":39994,"completed_window":39991,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":586,"p50":1,"p95":38,"p99":59,"drain":0.0045,"elapsed":4.0045,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17813,"cpu":32.1732,"ram":51.2266,"driver":12.3535,"host":44.5267,"updates":1107,"overdue":1,"offered":72000,"sent_window":71425,"completed_window":71252,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":7101,"late1000":0,"peak_queue":3781,"p50":1,"p95":170,"p99":209,"drain":0.0626,"elapsed":4.0626,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":3,"rps":19579,"cpu":33.122,"ram":51.2266,"driver":11.4583,"host":44.5803,"updates":1120,"overdue":0,"offered":80000,"sent_window":78508,"completed_window":78316,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":5175,"late1000":0,"peak_queue":2887,"p50":2,"p95":107,"p99":130,"drain":0.0694,"elapsed":4.0694,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":21970,"cpu":33.4844,"ram":51.2266,"driver":10.2535,"host":43.7378,"updates":1092,"overdue":1,"offered":88000,"sent_window":87892,"completed_window":87880,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":20444,"late1000":0,"peak_queue":6844,"p50":3,"p95":271,"p99":349,"drain":0.0109,"elapsed":4.0109,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":29994,"cpu":38.8897,"ram":51.2266,"driver":11.4993,"host":50.389,"updates":1092,"overdue":0,"offered":120000,"sent_window":119998,"completed_window":119976,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":67575,"late1000":0,"peak_queue":22834,"p50":179,"p95":792,"p99":847,"drain":0.002,"elapsed":4.002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":49868,"cpu":49.1854,"ram":51.2266,"driver":10.7177,"host":59.9031,"updates":1097,"overdue":0,"offered":200000,"sent_window":199578,"completed_window":199472,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2699,"p50":3,"p95":27,"p99":46,"drain":0.0184,"elapsed":4.0184,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":1,"rps":9999.6,"cpu":23.2435,"ram":51.8242,"driver":9.0924,"host":32.3359,"updates":4096,"overdue":0,"offered":50000,"sent_window":50000,"completed_window":49998,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":141,"p50":1,"p95":3,"p99":7,"drain":0,"elapsed":5,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":1,"rps":17996.2,"cpu":30.9718,"ram":51.8242,"driver":10.7621,"host":41.734,"updates":4096,"overdue":0,"offered":90000,"sent_window":89991,"completed_window":89981,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":539,"p50":1,"p95":3,"p99":13,"drain":0.0006,"elapsed":5.0006,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":1,"rps":21967.4,"cpu":35.0906,"ram":51.8242,"driver":9.1271,"host":44.2177,"updates":4096,"overdue":0,"offered":110000,"sent_window":109845,"completed_window":109837,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":406,"p50":1,"p95":4,"p99":14,"drain":0.0129,"elapsed":5.0129,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":2,"rps":21997,"cpu":36.2345,"ram":51.8242,"driver":10.6361,"host":46.8706,"updates":4096,"overdue":0,"offered":110000,"sent_window":109994,"completed_window":109985,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":2579,"late1000":0,"peak_queue":3034,"p50":1,"p95":63,"p99":119,"drain":0.001,"elapsed":5.001,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":2,"rps":17998.4,"cpu":31.9735,"ram":51.8242,"driver":9.8142,"host":41.7877,"updates":4096,"overdue":0,"offered":90000,"sent_window":89997,"completed_window":89992,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":504,"p50":1,"p95":4,"p99":15,"drain":0.0003,"elapsed":5.0003,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":2,"rps":9998.8,"cpu":25.0246,"ram":51.8242,"driver":9.2919,"host":34.3165,"updates":4096,"overdue":0,"offered":50000,"sent_window":50000,"completed_window":49994,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":366,"p50":1,"p95":8,"p99":25,"drain":0.001,"elapsed":5.001,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":3,"rps":9999.6,"cpu":27.8346,"ram":51.8242,"driver":10.7613,"host":38.5959,"updates":4122,"overdue":0,"offered":50000,"sent_window":49999,"completed_window":49998,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":497,"p50":1,"p95":29,"p99":50,"drain":0.0009,"elapsed":5.0009,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":3,"rps":17999.2,"cpu":31.8863,"ram":51.8242,"driver":9.2638,"host":41.1501,"updates":4096,"overdue":0,"offered":90000,"sent_window":90000,"completed_window":89996,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":661,"p50":1,"p95":5,"p99":19,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":3,"rps":21960.8,"cpu":34.5821,"ram":51.8242,"driver":10.1409,"host":44.723,"updates":4096,"overdue":0,"offered":110000,"sent_window":109913,"completed_window":109804,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":268,"p50":1,"p95":3,"p99":5,"drain":0.0104,"elapsed":5.0104,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":1,"rps":17999.8,"cpu":31.2294,"ram":50.457,"driver":11.7182,"host":42.9477,"updates":4096,"overdue":0,"offered":270000,"sent_window":269999,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":759,"late1000":0,"peak_queue":2206,"p50":1,"p95":10,"p99":64,"drain":0.0001,"elapsed":15.0001,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":2,"rps":17994.5333,"cpu":31.8883,"ram":50.6133,"driver":13.0468,"host":44.9351,"updates":4096,"overdue":0,"offered":270000,"sent_window":269999,"completed_window":269918,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":1625,"late1000":0,"peak_queue":2202,"p50":1,"p95":15,"p99":83,"drain":0.002,"elapsed":15.002,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":3,"rps":17999.8,"cpu":30.6016,"ram":50.6133,"driver":11.717,"host":42.3186,"updates":4096,"overdue":0,"offered":270000,"sent_window":269999,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":208,"late1000":0,"peak_queue":1794,"p50":1,"p95":9,"p99":41,"drain":0.0001,"elapsed":15.0001,"group":"15 s hold"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":10000,"cpu":18.0514,"ram":40.8398,"driver":6.5154,"host":24.5668,"updates":66,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":40000,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":407,"p50":1,"p95":9,"p99":26,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":21508.5,"cpu":28.1114,"ram":40.8398,"driver":9.0088,"host":37.1202,"updates":67,"overdue":0,"offered":88000,"sent_window":86226,"completed_window":86034,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":16711,"late1000":0,"peak_queue":4715,"p50":6,"p95":202,"p99":219,"drain":0.0521,"elapsed":4.0521,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":21981.5,"cpu":28.383,"ram":41.0078,"driver":9.104,"host":37.487,"updates":66,"overdue":0,"offered":88000,"sent_window":87977,"completed_window":87926,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":15196,"late1000":0,"peak_queue":4679,"p50":10,"p95":207,"p99":279,"drain":0.0081,"elapsed":4.0081,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9922.25,"cpu":19.5596,"ram":41.0078,"driver":7.07,"host":26.6297,"updates":69,"overdue":0,"offered":40000,"sent_window":39881,"completed_window":39689,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":666,"p50":1,"p95":23,"p99":53,"drain":0.0578,"elapsed":4.0578,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":23.4504,"ram":41.1875,"driver":8.9146,"host":32.365,"updates":66,"overdue":0,"offered":40000,"sent_window":39999,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":258,"p50":1,"p95":8,"p99":16,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":21992.25,"cpu":31.2401,"ram":41.1875,"driver":12.058,"host":43.2981,"updates":67,"overdue":0,"offered":88000,"sent_window":87984,"completed_window":87969,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":6825,"late1000":0,"peak_queue":4506,"p50":1,"p95":141,"p99":210,"drain":0.0009,"elapsed":4.0009,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.75,"cpu":22.7383,"ram":43.6641,"driver":11.3079,"host":34.0463,"updates":265,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":471,"p50":2,"p95":28,"p99":48,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":21994.25,"cpu":36.7191,"ram":43.832,"driver":13.4631,"host":50.1822,"updates":267,"overdue":2,"offered":88000,"sent_window":87998,"completed_window":87977,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":11033,"late1000":0,"peak_queue":6124,"p50":1,"p95":219,"p99":271,"drain":0.0004,"elapsed":4.0004,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":21999,"cpu":36.3008,"ram":43.832,"driver":14.1003,"host":50.4011,"updates":267,"overdue":0,"offered":88000,"sent_window":88000,"completed_window":87996,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":561,"late1000":0,"peak_queue":2420,"p50":1,"p95":59,"p99":96,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9982,"cpu":23.9745,"ram":43.832,"driver":11.867,"host":35.8415,"updates":267,"overdue":0,"offered":40000,"sent_window":39952,"completed_window":39928,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":439,"p50":1,"p95":18,"p99":33,"drain":0.0225,"elapsed":4.0225,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":25.3998,"ram":43.832,"driver":11.2745,"host":36.6742,"updates":268,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":534,"p50":1,"p95":18,"p99":35,"drain":0,"elapsed":4,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":21999.25,"cpu":34.9089,"ram":43.832,"driver":12.8725,"host":47.7814,"updates":265,"overdue":0,"offered":88000,"sent_window":87999,"completed_window":87997,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":770,"p50":1,"p95":18,"p99":29,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9997.25,"cpu":22.7009,"ram":84.5703,"driver":9.899,"host":32.5999,"updates":4368,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":39989,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":297,"p50":1,"p95":9,"p99":22,"drain":0.0007,"elapsed":4.0007,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":21983.5,"cpu":26.9065,"ram":84.5703,"driver":7.9359,"host":34.8424,"updates":4369,"overdue":0,"offered":88000,"sent_window":87999,"completed_window":87934,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":1354,"late1000":0,"peak_queue":2011,"p50":2,"p95":64,"p99":105,"drain":0.0045,"elapsed":4.0045,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":21999.25,"cpu":31.1315,"ram":84.5703,"driver":10.5445,"host":41.676,"updates":4368,"overdue":0,"offered":88000,"sent_window":87999,"completed_window":87997,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1380,"p50":1,"p95":30,"p99":55,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.75,"cpu":21.0693,"ram":84.5703,"driver":9.8717,"host":30.941,"updates":4371,"overdue":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":206,"p50":1,"p95":2,"p99":8,"drain":0,"elapsed":4,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":23.605,"ram":84.5703,"driver":9.6698,"host":33.2748,"updates":4368,"overdue":0,"offered":40000,"sent_window":39999,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":170,"p50":1,"p95":3,"p99":10,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":21998.5,"cpu":33.4242,"ram":84.5703,"driver":12.7571,"host":46.1813,"updates":4369,"overdue":0,"offered":88000,"sent_window":87999,"completed_window":87994,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":497,"p50":1,"p95":4,"p99":13,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":1,"rps":49969,"cpu":47.5249,"ram":51.5859,"driver":10.8834,"host":58.4084,"updates":1092,"overdue":0,"offered":200000,"sent_window":199999,"completed_window":199876,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1704,"p50":1,"p95":21,"p99":33,"drain":0.0035,"elapsed":4.0035,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":2,"rps":48400,"cpu":47.0053,"ram":51.5859,"driver":10.3804,"host":57.3856,"updates":1132,"overdue":0,"offered":200000,"sent_window":193791,"completed_window":193600,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":30747,"late1000":0,"peak_queue":9289,"p50":10,"p95":164,"p99":216,"drain":0.1425,"elapsed":4.1425,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":3,"rps":49946.25,"cpu":48.3632,"ram":51.5859,"driver":10.5256,"host":58.8888,"updates":1092,"overdue":0,"offered":200000,"sent_window":199977,"completed_window":199785,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2476,"p50":3,"p95":28,"p99":49,"drain":0.0038,"elapsed":4.0038,"group":"Long queue"},{"n":4096,"cadence":1,"workers":1,"rate":1000,"seconds":3,"grace":2,"trial":1,"rps":999.6667,"cpu":5.0233,"ram":24.3672,"driver":2.256,"host":7.2792,"updates":12288,"overdue":0,"offered":3000,"sent_window":3000,"completed_window":2999,"sent":3000,"completed":3000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":10,"p50":1,"p95":2,"p99":6,"drain":0.0005,"elapsed":3.0005,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":3000,"seconds":3,"grace":2,"trial":1,"rps":2997.6667,"cpu":9.8857,"ram":24.3672,"driver":4.4972,"host":14.3828,"updates":12288,"overdue":0,"offered":9000,"sent_window":9000,"completed_window":8993,"sent":9000,"completed":9000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":35,"p50":1,"p95":3,"p99":6,"drain":0.0006,"elapsed":3.0006,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":6000,"seconds":3,"grace":2,"trial":1,"rps":5998,"cpu":11.0529,"ram":24.3672,"driver":4.9416,"host":15.9945,"updates":12288,"overdue":0,"offered":18000,"sent_window":17997,"completed_window":17994,"sent":18000,"completed":18000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":79,"p50":1,"p95":5,"p99":10,"drain":0.0008,"elapsed":3.0008,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":12000,"seconds":3,"grace":2,"trial":1,"rps":11991,"cpu":20.1582,"ram":24.3672,"driver":7.1803,"host":27.3386,"updates":12288,"overdue":0,"offered":36000,"sent_window":35995,"completed_window":35973,"sent":36000,"completed":36000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":622,"p50":1,"p95":25,"p99":44,"drain":0.0024,"elapsed":3.0024,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":12000,"seconds":3,"grace":2,"trial":2,"rps":11950.3333,"cpu":19.1639,"ram":24.3672,"driver":6.9667,"host":26.1305,"updates":12288,"overdue":0,"offered":36000,"sent_window":35915,"completed_window":35851,"sent":36000,"completed":36000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":212,"p50":1,"p95":8,"p99":13,"drain":0.0047,"elapsed":3.0047,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":6000,"seconds":3,"grace":2,"trial":2,"rps":5999.6667,"cpu":12.263,"ram":24.3672,"driver":5.319,"host":17.582,"updates":12288,"overdue":0,"offered":18000,"sent_window":18000,"completed_window":17999,"sent":18000,"completed":18000,"unsent":0,"missing":0,"late100":188,"late1000":0,"peak_queue":648,"p50":1,"p95":67,"p99":101,"drain":0,"elapsed":3,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":3000,"seconds":3,"grace":2,"trial":2,"rps":2998.3333,"cpu":6.9936,"ram":24.3672,"driver":3.1125,"host":10.1061,"updates":12288,"overdue":0,"offered":9000,"sent_window":8995,"completed_window":8995,"sent":9000,"completed":9000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":48,"p50":1,"p95":6,"p99":10,"drain":0.0011,"elapsed":3.0011,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":1000,"seconds":3,"grace":2,"trial":2,"rps":1000,"cpu":4.9964,"ram":24.3672,"driver":2.2083,"host":7.2047,"updates":12288,"overdue":0,"offered":3000,"sent_window":3000,"completed_window":3000,"sent":3000,"completed":3000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":42,"p50":1,"p95":14,"p99":29,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":1000,"seconds":3,"grace":2,"trial":3,"rps":1000,"cpu":4.8222,"ram":24.3672,"driver":2.3326,"host":7.1547,"updates":12288,"overdue":0,"offered":3000,"sent_window":3000,"completed_window":3000,"sent":3000,"completed":3000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":18,"p50":1,"p95":3,"p99":11,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":3000,"seconds":3,"grace":2,"trial":3,"rps":3000,"cpu":11.0907,"ram":24.3672,"driver":6.09,"host":17.1807,"updates":12288,"overdue":0,"offered":9000,"sent_window":9000,"completed_window":9000,"sent":9000,"completed":9000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":62,"p50":1,"p95":6,"p99":15,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":6000,"seconds":3,"grace":2,"trial":3,"rps":5999.3333,"cpu":13.3797,"ram":24.3672,"driver":7.426,"host":20.8057,"updates":12288,"overdue":0,"offered":18000,"sent_window":18000,"completed_window":17998,"sent":18000,"completed":18000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":45,"p50":1,"p95":1,"p99":3,"drain":0.0002,"elapsed":3.0002,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":12000,"seconds":3,"grace":2,"trial":3,"rps":11999.3333,"cpu":21.6318,"ram":24.3672,"driver":7.6224,"host":29.2541,"updates":12288,"overdue":0,"offered":36000,"sent_window":36000,"completed_window":35998,"sent":36000,"completed":36000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":113,"p50":1,"p95":2,"p99":5,"drain":0.0001,"elapsed":3.0001,"group":"One worker"}]};
+</script>
 <script>
 const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype with simulated controller models. No .NET simulator, BACnet stack, network link or physical controller was under load, so these rates do not apply to them."],["Trials","82 completed trials. Of 7,002,000 scheduled reads, 6,653,210 were answered and 348,790 were never sent."],["Failed replies","The test stops with an error if a sent read is never answered, and that trial is not saved to the CSV. No trial ended with this error."],["Load","Reads are scheduled at a fixed rate that does not wait for replies. Up to three workers answer them. A single worker levelled off near 6,450 reads/s."],["Replies","Each read returns ten values from one simulated controller as JSON. Every reply is checked for sequence, brackets and field count. Local Unix sockets have different delivery guarantees from UDP."],["Duration","Most bursts last 3 to 5 s. Three 15 s runs at 18,000 reads/s each answered all 270,000 reads. Longer operation and client timeouts were not tested."],["Latency","Timed from the scheduled start of each read, so queue time counts. Percentiles use the upper edge of a 1 ms bin. Reads that were never sent have no latency and are left out."],["Models","Lightweight models with ten related values and staggered updates, not complete BACnet devices. A rolling buffer reserves 60 updates per controller. The largest set was 16,384 controllers."],["CPU","Process CPU time divided by elapsed time, queue time included. 100% is one core. The server and the driver share a 360% limit, chosen only to find saturation. Combined CPU is their sum divided by four. The raw host column stays in the CSV but is not charted, because some short samples undercounted."],["Memory","Summed peak memory of all server workers reached 75.3 MiB with 16,384 controllers. The load driver used about 11.6 MiB in spot checks. Memory page eviction stopped the first series after the four single-worker trials, so their swap columns are blank. Later runs limited swap reads and writes separately."],["Temperature","Tests stop at 68 °C or when memory runs low. One trial stopped at 68.2 °C and was repeated after cooling. The hottest completed trial reached 67.7 °C. The firmware reported no throttling after testing, but that does not rule out brief slowdowns."]],"rows":[{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":31.1163,"ram":41.7773,"driver":10.2446,"host":23.7325,"avail":232,"temp":48.312,"updates":16384,"overdue":0,"swap_out":465,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":4,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":1,"rps":5999.75,"cpu":115.2702,"ram":41.7773,"driver":31.2601,"host":33.1924,"avail":233,"temp":50.464,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":181.2481,"ram":41.7773,"driver":47.8053,"host":61.4947,"avail":232,"temp":53.692,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":84,"p50":1,"p95":2,"p99":6,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":1,"rps":13999.5,"cpu":236.1747,"ram":41.7773,"driver":49.8705,"host":73.5806,"avail":232,"temp":55.844,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":56000,"completed_window":55998,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":98,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17999,"cpu":282.9719,"ram":41.7773,"driver":58.7319,"host":90.5138,"avail":232,"temp":57.996,"updates":16452,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":108,"p50":1,"p95":2,"p99":4,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20310.5,"cpu":299.5636,"ram":41.7773,"driver":49.7969,"host":90.0635,"avail":240,"temp":59.072,"updates":17818,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81434,"completed_window":81242,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":61711,"late1000":0,"peak_queue":6811,"p50":167,"p95":316,"p99":332,"drain":0.3371,"elapsed":4.3371,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":20200,"cpu":299.6025,"ram":41.7773,"driver":49.5249,"host":89.6339,"avail":235,"temp":60.148,"updates":24370,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80991,"completed_window":80800,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113754,"late1000":58229,"peak_queue":39201,"p50":972,"p95":1847,"p99":1925,"drain":1.9479,"elapsed":5.9479,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":19952.25,"cpu":297.016,"ram":41.7773,"driver":50.0649,"host":90.6707,"avail":235,"temp":61.762,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80001,"completed_window":79809,"sent":139624,"completed":139624,"unsent":60376,"missing":0,"late100":136290,"late1000":106025,"peak_queue":120191,"p50":2072,"p95":4011,"p99":4176,"drain":3.0092,"elapsed":7.0092,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":20114.75,"cpu":299.4324,"ram":41.7773,"driver":50.864,"host":90.0301,"avail":236,"temp":62.3,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80651,"completed_window":80459,"sent":141024,"completed":141024,"unsent":58976,"missing":0,"late100":137721,"late1000":107501,"peak_queue":119541,"p50":2096,"p95":3981,"p99":4148,"drain":3.0092,"elapsed":7.0092,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":20171,"cpu":299.7784,"ram":41.7773,"driver":49.4438,"host":89.4001,"avail":237,"temp":63.376,"updates":24370,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80876,"completed_window":80684,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113792,"late1000":58483,"peak_queue":39318,"p50":975,"p95":1857,"p99":1934,"drain":1.9554,"elapsed":5.9554,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20259.5,"cpu":299.6151,"ram":41.7773,"driver":50.3617,"host":89.636,"avail":236,"temp":64.452,"updates":17818,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81230,"completed_window":81038,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62406,"late1000":0,"peak_queue":6964,"p50":173,"p95":328,"p99":342,"drain":0.3489,"elapsed":4.3489,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17999,"cpu":282.7994,"ram":41.7773,"driver":58.1719,"host":89.255,"avail":238,"temp":64.99,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":155,"p50":1,"p95":3,"p99":6,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":2,"rps":13999.25,"cpu":236.7718,"ram":41.7773,"driver":50.3131,"host":75.4944,"avail":240,"temp":65.528,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":55999,"completed_window":55997,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":51,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999,"cpu":180.6314,"ram":41.7773,"driver":49.1368,"host":60.7724,"avail":240,"temp":64.99,"updates":16588,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39996,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":32,"p50":1,"p95":1,"p99":2,"drain":0.0014,"elapsed":4.0014,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":2,"rps":5999.75,"cpu":113.6358,"ram":41.7773,"driver":31.0632,"host":46.3744,"avail":240,"temp":64.452,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":33.8577,"ram":41.7773,"driver":9.8955,"host":25.8997,"avail":236,"temp":62.3,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":4,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":41.8277,"ram":41.7773,"driver":12.7314,"host":5.5052,"avail":236,"temp":59.61,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":5,"p50":1,"p95":1,"p99":3,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":6000,"seconds":4,"grace":3,"trial":3,"rps":5999.75,"cpu":115.1091,"ram":41.7773,"driver":31.9787,"host":43.7351,"avail":236,"temp":60.148,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":24000,"sent_window":24000,"completed_window":23999,"sent":24000,"completed":24000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":18,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9998.5,"cpu":182.4859,"ram":41.7773,"driver":47.1917,"host":60.7558,"avail":236,"temp":62.838,"updates":16522,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39994,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":73,"p50":1,"p95":2,"p99":5,"drain":0.0013,"elapsed":4.0013,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":14000,"seconds":4,"grace":3,"trial":3,"rps":13999.25,"cpu":236.7834,"ram":41.7773,"driver":50.5613,"host":76.3265,"avail":237,"temp":64.452,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":56000,"sent_window":55999,"completed_window":55997,"sent":56000,"completed":56000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":34,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17999.25,"cpu":283.9394,"ram":41.7773,"driver":59.152,"host":90.225,"avail":237,"temp":66.066,"updates":16384,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71997,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":53,"p50":1,"p95":2,"p99":3,"drain":0.0002,"elapsed":4.0002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20121.5,"cpu":298.0641,"ram":41.7773,"driver":50.0855,"host":89.1611,"avail":236,"temp":67.142,"updates":18023,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80678,"completed_window":80486,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":63966,"late1000":0,"peak_queue":7515,"p50":187,"p95":358,"p99":380,"drain":0.3872,"elapsed":4.3872,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":20041.5,"cpu":298.7647,"ram":41.7773,"driver":50.9763,"host":90.0562,"avail":238,"temp":67.68,"updates":24576,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80358,"completed_window":80166,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":113947,"late1000":59568,"peak_queue":39836,"p50":993,"p95":1891,"p99":1970,"drain":2.002,"elapsed":6.002,"group":"load"},{"n":4096,"cadence":1,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":20114.75,"cpu":299.1298,"ram":41.5898,"driver":51.6358,"host":90.2484,"avail":237,"temp":65.528,"updates":28672,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80651,"completed_window":80459,"sent":141304,"completed":141304,"unsent":58696,"missing":0,"late100":137914,"late1000":107337,"peak_queue":119541,"p50":2104,"p95":3975,"p99":4142,"drain":3.0093,"elapsed":7.0093,"group":"load"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":1,"rps":1000,"cpu":29.305,"ram":42.3828,"driver":12.5817,"host":22.8051,"avail":235,"temp":58.534,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":2,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":175.7295,"ram":42.3828,"driver":48.5091,"host":61.0957,"avail":234,"temp":62.3,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":58,"p50":1,"p95":2,"p99":4,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":1,"rps":17999,"cpu":280.5636,"ram":42.3828,"driver":60.1372,"host":90.1075,"avail":234,"temp":65.528,"updates":1101,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":72000,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":137,"p50":1,"p95":1,"p99":4,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":1,"rps":19999,"cpu":295.7136,"ram":42.3828,"driver":55.5152,"host":90.6791,"avail":235,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79996,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":755,"p50":3,"p95":33,"p99":37,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20389,"cpu":299.6171,"ram":42.3828,"driver":51.4935,"host":90.1112,"avail":236,"temp":63.914,"updates":1188,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81747,"completed_window":81556,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":64923,"late1000":0,"peak_queue":6445,"p50":169,"p95":301,"p99":314,"drain":0.3183,"elapsed":4.3183,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":1,"rps":19774.75,"cpu":292.0614,"ram":42.3828,"driver":49.18,"host":89.4599,"avail":238,"temp":64.99,"updates":1665,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":79291,"completed_window":79099,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":115983,"late1000":63535,"peak_queue":40901,"p50":1065,"p95":1909,"p99":2029,"drain":2.0777,"elapsed":6.0777,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":2,"rps":20171,"cpu":298.2796,"ram":42.3828,"driver":52.8015,"host":90.4344,"avail":239,"temp":64.452,"updates":1623,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80876,"completed_window":80684,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":116101,"late1000":59062,"peak_queue":39318,"p50":986,"p95":1842,"p99":1916,"drain":1.9517,"elapsed":5.9517,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20158.25,"cpu":298.2031,"ram":42.3828,"driver":52.5464,"host":90.4028,"avail":239,"temp":64.99,"updates":1189,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80825,"completed_window":80633,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":70741,"late1000":0,"peak_queue":7369,"p50":201,"p95":347,"p99":365,"drain":0.3694,"elapsed":4.3694,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":2,"rps":19987.75,"cpu":296.5155,"ram":42.3828,"driver":53.5559,"host":90.3984,"avail":240,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79951,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":759,"p50":5,"p95":34,"p99":36,"drain":0.004,"elapsed":4.004,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":2,"rps":17999,"cpu":282.4351,"ram":42.3828,"driver":59.7268,"host":90.5125,"avail":240,"temp":64.452,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":71999,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":581,"p50":1,"p95":14,"p99":29,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.5,"cpu":178.2929,"ram":42.3828,"driver":49.2025,"host":59.1737,"avail":239,"temp":62.3,"updates":1097,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":44,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":2,"rps":1000,"cpu":20.7848,"ram":42.3828,"driver":9.3009,"host":0.5446,"avail":239,"temp":62.3,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":3,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":1000,"seconds":4,"grace":3,"trial":3,"rps":1000,"cpu":24.7081,"ram":42.3828,"driver":11.3835,"host":0.3465,"avail":239,"temp":59.072,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":4000,"sent_window":4000,"completed_window":4000,"sent":4000,"completed":4000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":176.3055,"ram":42.3828,"driver":48.5142,"host":57.9802,"avail":239,"temp":62.3,"updates":1093,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":34,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":4,"grace":3,"trial":3,"rps":17999,"cpu":280.8865,"ram":42.3828,"driver":60.1608,"host":90.8911,"avail":239,"temp":65.528,"updates":1097,"overdue":0,"swap_out":0,"swap_in":0,"offered":72000,"sent_window":71999,"completed_window":71996,"sent":72000,"completed":72000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":102,"p50":1,"p95":1,"p99":4,"drain":0.0002,"elapsed":4.0002,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":4,"grace":3,"trial":3,"rps":19995.25,"cpu":295.7644,"ram":42.3828,"driver":54.7373,"host":90.6872,"avail":239,"temp":64.452,"updates":1092,"overdue":0,"swap_out":0,"swap_in":0,"offered":80000,"sent_window":80000,"completed_window":79981,"sent":80000,"completed":80000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":574,"p50":3,"p95":25,"p99":29,"drain":0.0022,"elapsed":4.0022,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20261,"cpu":298.5821,"ram":42.3828,"driver":51.6568,"host":89.7959,"avail":238,"temp":64.452,"updates":1196,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81236,"completed_window":81044,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":67233,"late1000":0,"peak_queue":6956,"p50":185,"p95":326,"p99":347,"drain":0.3548,"elapsed":4.3548,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":4,"grace":3,"trial":3,"rps":20190.5,"cpu":298.8397,"ram":42.3828,"driver":51.9094,"host":90.3997,"avail":239,"temp":64.99,"updates":1624,"overdue":0,"swap_out":0,"swap_in":0,"offered":120000,"sent_window":80954,"completed_window":80762,"sent":120000,"completed":120000,"unsent":0,"missing":0,"late100":115712,"late1000":58819,"peak_queue":39238,"p50":982,"p95":1832,"p99":1908,"drain":1.9413,"elapsed":5.9413,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":1,"rps":9999.8,"cpu":177.1726,"ram":42.2305,"driver":49.5182,"host":58.8301,"avail":237,"temp":63.376,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49999,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":42,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":1,"rps":17999.4,"cpu":280.5669,"ram":42.2305,"driver":59.7449,"host":89.9432,"avail":237,"temp":65.528,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":90000,"completed_window":89997,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":122,"p50":1,"p95":1,"p99":4,"drain":0.0001,"elapsed":5.0001,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":1,"rps":20501,"cpu":299.5324,"ram":42.2305,"driver":49.399,"host":89.925,"avail":237,"temp":64.99,"updates":4383,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102697,"completed_window":102505,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":89252,"late1000":0,"peak_queue":7497,"p50":200,"p95":348,"p99":363,"drain":0.3697,"elapsed":5.3697,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":2,"rps":20472.8,"cpu":298.8187,"ram":42.2305,"driver":50.901,"host":90.1869,"avail":239,"temp":65.528,"updates":4384,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102556,"completed_window":102364,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":89930,"late1000":0,"peak_queue":7637,"p50":206,"p95":355,"p99":372,"drain":0.3837,"elapsed":5.3837,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":2,"rps":17999.2,"cpu":281.6202,"ram":42.2305,"driver":59.2264,"host":89.8111,"avail":240,"temp":64.99,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":89999,"completed_window":89996,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":434,"p50":1,"p95":6,"p99":20,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":2,"rps":9999.8,"cpu":177.3175,"ram":42.2305,"driver":49.3793,"host":59.2654,"avail":240,"temp":63.376,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49999,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":33,"p50":1,"p95":1,"p99":1,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":10000,"seconds":5,"grace":3,"trial":3,"rps":9999.6,"cpu":177.8945,"ram":42.2305,"driver":47.6541,"host":61.3139,"avail":235,"temp":62.3,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":50000,"sent_window":50000,"completed_window":49998,"sent":50000,"completed":50000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":77,"p50":1,"p95":2,"p99":5,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":18000,"seconds":5,"grace":3,"trial":3,"rps":17999.4,"cpu":281.1222,"ram":42.2305,"driver":60.1312,"host":90.6129,"avail":235,"temp":66.604,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":90000,"sent_window":90000,"completed_window":89997,"sent":90000,"completed":90000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":128,"p50":1,"p95":1,"p99":4,"drain":0.0002,"elapsed":5.0002,"group":"Refresh"},{"n":4096,"cadence":5,"workers":3,"rate":22000,"seconds":5,"grace":3,"trial":3,"rps":20444.2,"cpu":299.4819,"ram":42.2305,"driver":49.4119,"host":90.0699,"avail":235,"temp":65.528,"updates":4423,"overdue":0,"swap_out":0,"swap_in":0,"offered":110000,"sent_window":102413,"completed_window":102221,"sent":110000,"completed":110000,"unsent":0,"missing":0,"late100":85902,"late1000":0,"peak_queue":7781,"p50":200,"p95":362,"p99":378,"drain":0.3839,"elapsed":5.3839,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":1,"rps":17999.8,"cpu":279.3629,"ram":42.6055,"driver":58.7264,"host":89.9242,"avail":235,"temp":64.452,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":270000,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":1220,"p50":1,"p95":19,"p99":75,"drain":0.0001,"elapsed":15.0001,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":2,"rps":17999.8,"cpu":279.485,"ram":42.6055,"driver":58.6062,"host":90.5968,"avail":234,"temp":64.452,"updates":4105,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":269999,"completed_window":269997,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":597,"p50":1,"p95":13,"p99":41,"drain":0.0002,"elapsed":15.0002,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":18000,"seconds":15,"grace":3,"trial":3,"rps":17999.7333,"cpu":279.8314,"ram":42.6055,"driver":58.6761,"host":90.1172,"avail":234,"temp":63.914,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":270000,"sent_window":270000,"completed_window":269996,"sent":270000,"completed":270000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":595,"p50":1,"p95":11,"p99":30,"drain":0.0002,"elapsed":15.0002,"group":"15 s hold"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":1,"rps":20855.25,"cpu":299.1199,"ram":41.6641,"driver":52.3705,"host":90.6776,"avail":237,"temp":65.528,"updates":1911,"overdue":0,"swap_out":1002,"swap_in":0,"offered":200000,"sent_window":83613,"completed_window":83421,"sent":146075,"completed":146075,"unsent":53925,"missing":0,"late100":142536,"late1000":110448,"peak_queue":116581,"p50":2044,"p95":3883,"p99":4047,"drain":3.0091,"elapsed":7.0091,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":2,"rps":20112,"cpu":296.0273,"ram":41.6641,"driver":51.4719,"host":90.8955,"avail":237,"temp":65.528,"updates":1924,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":80640,"completed_window":80448,"sent":142953,"completed":142953,"unsent":57047,"missing":0,"late100":140759,"late1000":111840,"peak_queue":119552,"p50":2140,"p95":3950,"p99":4111,"drain":3.0094,"elapsed":7.0094,"group":"Refresh"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":3,"trial":3,"rps":20614,"cpu":297.4371,"ram":41.6641,"driver":51.4875,"host":91.3548,"avail":237,"temp":66.604,"updates":1912,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":82648,"completed_window":82456,"sent":143724,"completed":143724,"unsent":56276,"missing":0,"late100":141243,"late1000":109352,"peak_queue":117546,"p50":2054,"p95":3933,"p99":4095,"drain":3.0094,"elapsed":7.0094,"group":"Refresh"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":172.1887,"ram":31.6992,"driver":48.2582,"host":59.9159,"avail":241,"temp":62.838,"updates":66,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":122,"p50":1,"p95":2,"p99":8,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20541.75,"cpu":288.5133,"ram":31.6992,"driver":48.6465,"host":88.8412,"avail":244,"temp":66.066,"updates":72,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":82359,"completed_window":82167,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":39310,"late1000":0,"peak_queue":5834,"p50":90,"p95":270,"p99":351,"drain":0.351,"elapsed":4.351,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20837.5,"cpu":299.2045,"ram":31.6992,"driver":50.1882,"host":89.4737,"avail":246,"temp":64.452,"updates":70,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":83541,"completed_window":83350,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":58564,"late1000":0,"peak_queue":4652,"p50":131,"p95":213,"p99":223,"drain":0.2289,"elapsed":4.2289,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.75,"cpu":172.7927,"ram":31.6992,"driver":49.8092,"host":57.9426,"avail":253,"temp":62.3,"updates":66,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":45,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.75,"cpu":171.3136,"ram":31.6992,"driver":49.4242,"host":56.528,"avail":253,"temp":63.914,"updates":67,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":30,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":250,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20294.5,"cpu":292.2406,"ram":31.6992,"driver":48.9935,"host":90.355,"avail":249,"temp":64.452,"updates":74,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81370,"completed_window":81178,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":57043,"late1000":0,"peak_queue":6823,"p50":128,"p95":334,"p99":353,"drain":0.3571,"elapsed":4.3571,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.5,"cpu":173.9287,"ram":33.832,"driver":49.7802,"host":56.8528,"avail":252,"temp":62.3,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":21,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20948.25,"cpu":298.7278,"ram":33.832,"driver":51.0986,"host":90.2031,"avail":252,"temp":65.528,"updates":281,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":83985,"completed_window":83793,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":44235,"late1000":0,"peak_queue":4208,"p50":101,"p95":193,"p99":206,"drain":0.2114,"elapsed":4.2114,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20410.5,"cpu":294.3201,"ram":33.832,"driver":48.7384,"host":90.4177,"avail":251,"temp":64.452,"updates":291,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81833,"completed_window":81642,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":68103,"late1000":0,"peak_queue":6360,"p50":204,"p95":304,"p99":321,"drain":0.325,"elapsed":4.325,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9999.5,"cpu":174.4992,"ram":33.832,"driver":49.6224,"host":56.1533,"avail":252,"temp":62.3,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":30,"p50":1,"p95":1,"p99":2,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":172.6703,"ram":33.832,"driver":49.2836,"host":56.3268,"avail":252,"temp":63.376,"updates":267,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":35,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":1000,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":20685.75,"cpu":298.4153,"ram":33.832,"driver":51.1487,"host":89.7404,"avail":252,"temp":64.452,"updates":284,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":82935,"completed_window":82743,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62603,"late1000":0,"peak_queue":5258,"p50":145,"p95":242,"p99":262,"drain":0.2669,"elapsed":4.2669,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":1,"rps":9999.75,"cpu":179.7747,"ram":75.3164,"driver":49.5869,"host":59.2933,"avail":208,"temp":62.3,"updates":4368,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39999,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":37,"p50":1,"p95":1,"p99":1,"drain":0.0001,"elapsed":4.0001,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":1,"rps":20328,"cpu":297.9632,"ram":75.3164,"driver":50.0495,"host":89.4167,"avail":208,"temp":65.528,"updates":4752,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":81503,"completed_window":81312,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":61110,"late1000":0,"peak_queue":6689,"p50":163,"p95":313,"p99":335,"drain":0.3434,"elapsed":4.3434,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":2,"rps":20159.75,"cpu":299.5693,"ram":75.3164,"driver":50.0717,"host":90.0468,"avail":210,"temp":64.452,"updates":4752,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80830,"completed_window":80639,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":70979,"late1000":0,"peak_queue":7363,"p50":199,"p95":347,"p99":360,"drain":0.367,"elapsed":4.367,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":2,"rps":9991.25,"cpu":179.9427,"ram":75.3164,"driver":48.1501,"host":61.0957,"avail":209,"temp":62.838,"updates":4370,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39965,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":66,"p50":1,"p95":1,"p99":4,"drain":0.003,"elapsed":4.003,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":10000,"seconds":4,"grace":3,"trial":3,"rps":9999.5,"cpu":179.4913,"ram":75.3164,"driver":49.351,"host":59.7773,"avail":207,"temp":62.3,"updates":4369,"overdue":0,"swap_out":0,"swap_in":0,"offered":40000,"sent_window":40000,"completed_window":39998,"sent":40000,"completed":40000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":26,"p50":1,"p95":1,"p99":2,"drain":0.0002,"elapsed":4.0002,"group":"Size"},{"n":16384,"cadence":15,"workers":3,"rate":22000,"seconds":4,"grace":3,"trial":3,"rps":19981,"cpu":295.2593,"ram":75.3164,"driver":46.9936,"host":90.3556,"avail":207,"temp":65.528,"updates":4806,"overdue":0,"swap_out":0,"swap_in":0,"offered":88000,"sent_window":80116,"completed_window":79924,"sent":88000,"completed":88000,"unsent":0,"missing":0,"late100":62034,"late1000":0,"peak_queue":8078,"p50":173,"p95":382,"p99":396,"drain":0.401,"elapsed":4.401,"group":"Size"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":1,"rps":20931.25,"cpu":298.7439,"ram":41.7734,"driver":51.5603,"host":90.0883,"avail":237,"temp":64.452,"updates":2607,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":83917,"completed_window":83725,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":196437,"late1000":164146,"peak_queue":116276,"p50":2775,"p95":5262,"p99":5483,"drain":5.5525,"elapsed":9.5525,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":2,"rps":20149.5,"cpu":292.8543,"ram":41.7734,"driver":50.2103,"host":90.6582,"avail":234,"temp":65.528,"updates":2689,"overdue":0,"swap_out":0,"swap_in":2,"offered":200000,"sent_window":80790,"completed_window":80598,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":197872,"late1000":165391,"peak_queue":119402,"p50":2926,"p95":5441,"p99":5714,"drain":5.8379,"elapsed":9.8379,"group":"Long queue"},{"n":4096,"cadence":15,"workers":3,"rate":50000,"seconds":4,"grace":12,"trial":3,"rps":20804.75,"cpu":296.1979,"ram":41.7734,"driver":50.9005,"host":90.5482,"avail":233,"temp":66.066,"updates":2649,"overdue":0,"swap_out":0,"swap_in":0,"offered":200000,"sent_window":83411,"completed_window":83219,"sent":200000,"completed":200000,"unsent":0,"missing":0,"late100":197170,"late1000":164820,"peak_queue":116781,"p50":2802,"p95":5388,"p99":5611,"drain":5.6935,"elapsed":9.6935,"group":"Long queue"},{"n":4096,"cadence":1,"workers":1,"rate":1000,"seconds":3,"grace":2,"trial":1,"rps":999.6667,"cpu":26.5188,"ram":21.2305,"driver":6.9704,"host":3.7201,"avail":227,"temp":47.236,"updates":12288,"overdue":0,"offered":3000,"sent_window":3000,"completed_window":2999,"sent":3000,"completed":3000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":5,"p50":1,"p95":3,"p99":5,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":3000,"seconds":3,"grace":2,"trial":1,"rps":3000,"cpu":58.1013,"ram":21.2305,"driver":19.2706,"host":5.9296,"avail":227,"temp":47.774,"updates":12288,"overdue":0,"offered":9000,"sent_window":9000,"completed_window":9000,"sent":9000,"completed":9000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":23,"p50":1,"p95":5,"p99":6,"drain":0.0001,"elapsed":3.0001,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":6000,"seconds":3,"grace":2,"trial":1,"rps":5996.6667,"cpu":96.5745,"ram":21.2305,"driver":26.0816,"host":32.8901,"avail":227,"temp":49.388,"updates":12288,"overdue":0,"offered":18000,"sent_window":18000,"completed_window":17990,"sent":18000,"completed":18000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":98,"p50":2,"p95":9,"p99":14,"drain":0.0013,"elapsed":3.0013,"group":"One worker"},{"n":4096,"cadence":1,"workers":1,"rate":12000,"seconds":3,"grace":2,"trial":1,"rps":6453.3333,"cpu":99.9657,"ram":21.2305,"driver":28.4825,"host":32.747,"avail":227,"temp":50.464,"updates":20480,"overdue":0,"offered":36000,"sent_window":19424,"completed_window":19360,"sent":32506,"completed":32506,"unsent":3494,"missing":0,"late100":31075,"late1000":18512,"peak_queue":16641,"p50":1162,"p95":2187,"p99":2278,"drain":2.0087,"elapsed":5.0087,"group":"One worker"}]};
 </script>
@@ -267,7 +127,18 @@ const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype wi
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-if (!DATA || !Array.isArray(DATA.rows) || !DATA.rows.length) { $("empty").hidden = false; return; }
+
+/* ---------- platform: one page, one dataset per load ---------- */
+const hasWindows = typeof WINDOWS_DATA !== "undefined" && Array.isArray(WINDOWS_DATA?.rows) && WINDOWS_DATA.rows.length > 0;
+const isWindows = hasWindows && new URLSearchParams(location.search).get("platform") === "windows";
+const data = isWindows ? WINDOWS_DATA : DATA;
+$("windowsTab").hidden = !hasWindows;
+if (isWindows) {
+  $("piTab").removeAttribute("aria-current");
+  $("windowsTab").setAttribute("aria-current", "page");
+  for (const a of document.querySelectorAll("a[data-csv]")) a.href = "./windows.csv";
+}
+if (!data || !Array.isArray(data.rows) || !data.rows.length) { $("empty").hidden = false; return; }
 $("report").hidden = false;
 
 /* ---------- helpers ---------- */
@@ -310,8 +181,9 @@ function span(rows, k, unit) {
 }
 
 /* ---------- data: trials -> loads -> configurations ---------- */
-const rows = DATA.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "group" ? String(v) : Number(v)])));
-for(const row of rows) row.host=(row.cpu+row.driver)/4;
+const rows = data.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "group" ? String(v) : Number(v)])));
+// The Windows rows already hold the combined share, so only the Pi value is worked out here.
+if (!isWindows) for (const row of rows) row.host = (row.cpu + row.driver) / 4;
 const fields = Object.keys(rows[0]).filter(k => k !== "group");
 /* Group names in the CSV -> names on the page */
 const GROUPS = { load: "Fast updates", Refresh: "Slower updates", "15 s hold": "15 s burst", Size: "Controller count", "Long queue": "12 s queue limit", "One worker": "Single worker" };
@@ -334,6 +206,8 @@ for (const c of configs) {
   c.name = `${int(c.n)} controllers, ${dec(c.cadence)} s updates, ${plural(c.workers, "worker")}`;
   c.title = GROUPS[c.group] || c.group;
   c.full = `${c.title}: ${c.name}`;
+  c.shortName = c.group === "Size" ? int(c.n) + " controllers"
+    : c.group === "Refresh" || c.group === "load" ? dec(c.cadence) + " s updates" : c.title;
 }
 const main = configs.find(c => c.group === "Refresh" && c.n === 4096 && c.cadence === 15 && c.workers === 3)
   || configs.find(c => c.group === "load") || configs[0];
@@ -372,39 +246,40 @@ function bar(parts, whole, label) {
 /* ---------- the answer ---------- */
 const shortQueue=main;
 const longQueue=configs.find(c=>c.group==="Long queue");
-const state = { cfg: main, rate: main.loads.at(-1).rate, slots: [main, configs.find(c=>c.group==="load"), null, null], all: false };
+const defaults = [...new Set([main, configs.find(c => c.group === "load")].filter(Boolean))];
+const seriesOrder = [...new Set([...defaults, ...configs])];
+const state = { cfg: main, rate: main.loads.at(-1).rate, selected: new Set(defaults), all: false };
 function drawHero() {
-  /* Kept pace: every trial answered at least 99% of its reads during the burst and all of them by the end. */
-  let kept = main.loads[0];
-  for (const l of main.loads) {
-    if (!l.trials.every(r => r.completed_window >= .99 * r.offered && !r.unsent && !r.missing)) break;
-    kept = l;
-  }
-  const over = main.loads.at(-1), long = longQueue.loads.at(-1);
+  // Loads are sorted. Scheduling jitter can affect a lower rate more than a higher one.
+  const kept = main.loads.findLast(l => l.trials.every(r =>
+    r.completed_window >= .99 * r.offered && !r.unsent && !r.missing));
+  const at50k = c => c.loads.find(l => l.rate === 50000) || c.loads.at(-1);
+  const base = kept || main.loads[0], over = at50k(main), long = at50k(longQueue);
+  const time = v => v > 20000 ? ["Over 20", "s"] : v >= 1000 ? [dec(v / 1000, 2), "s"] : v > 0 ? [int(v), "ms"] : ["N/A", null];
   const stat = (name, value, unit, note) => h("div", { class: "stat" }, h("dt", null, name),
     h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
   clear("stats",
-    stat("Highest tested load that kept pace", int(kept.rate), "reads/s",
-      `All ${kept.trials.length} trials answered every read, at least 99% of them during the ${dec(kept.med.seconds)} s burst.`),
-    stat("95th percentile latency", int(kept.med.p95), "ms",
-      `Median of ${plural(kept.trials.length, "trial")}. Latency starts at the scheduled time of each read.`),
-    stat("Reads never sent in overload", pct(over.med.unsent, over.med.offered), null,
-      `A median ${int(over.med.unsent)} of ${int(over.med.offered)} reads, at ${int(over.rate)} reads/s with a ${dec(over.med.grace)} s queue limit.`),
-    stat("95th percentile in overload", dec(long.med.p95 / 1000, 2), "s",
-      `At ${int(long.rate)} reads/s with a ${dec(long.med.grace)} s queue limit, all ${int(long.med.offered)} reads received replies.`));
+    stat("Top on-time load", kept ? int(kept.rate) : "None", kept ? "reads/s" : null, `≥99% in ${dec(base.med.seconds)} s every trial`),
+    stat("p95 latency", ...time(base.med.p95), `At ${int(base.rate)} reads/s`),
+    stat("Combined CPU", dec(base.med.host) + "%", null, `Server and driver at ${int(base.rate)} reads/s`),
+    stat("Server memory", dec(base.med.ram), "MiB", `At ${int(base.rate)} reads/s`),
+    stat(`Unsent at ${short(over.rate)}/s`, pct(over.med.unsent, over.med.offered), null, `${dec(over.med.grace)} s queue limit`),
+    isWindows
+      ? stat("Answered rate", int(base.med.rps), "reads/s", `During the ${dec(base.med.seconds)} s burst`)
+      : stat(`p95 at ${short(long.rate)}/s`, ...time(long.med.p95), `${dec(long.med.grace)} s queue limit`));
   if (broken.length) $("stats").after(h("p", { class: "sub bad" }, `Check the data: the counts do not add up in ${plural(broken.length, "trial")}.`));
 
-  const best = main.loads.reduce((a, b) => b.med.rps > a.med.rps ? b : a);
-  const highest = configs.flatMap(c => c.loads.map(l => ({ c, l }))).reduce((a, b) => a.l.med.rps >= b.l.med.rps ? a : b);
-  $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads. Bars show the trial with the median answered rate. `
-    + `The highest median here was ${int(best.med.rps)} reads/s, and ${int(highest.l.med.rps)} reads/s across all configurations.`;
+  if (isWindows) {
+    $("context").textContent = `Docker on Windows · 60% CPU limit · ${int(main.n)} simulated controllers · 10 values per read`;
+  }
+  $("fateSub").textContent =`${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads.`;
 
   const used = fate(main.loads[0].pick).filter((p, i) => main.loads.some(l => fate(l.pick)[i].v > 0));
-  const mark = kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
+  const mark = kept && kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
   clear("fateLegend", used.map(p => h("span", null, sw(p.color), p.name)),
-    h("span", null, h("i", { class: "dash" }), `${int(mark)} reads, equal to ${int(kept.rate)} reads/s for ${dec(kept.med.seconds)} s`));
+    kept ? h("span", null, h("i", { class: "dash" }), `${int(mark)} reads, equal to ${int(kept.rate)} reads/s for ${dec(kept.med.seconds)} s`) : []);
   clear("rules", ticks.map(t => h("i", { style: left(t) })));
-  clear("mark", h("i", { style: left(mark) }));
+  clear("mark", kept ? h("i", { style: left(mark) }) : []);
   clear("axis", ticks.map(t => h("span", { style: left(t) }, short(t))));
 }
 const scheduledMost = Math.max(...main.loads.map(l => l.pick.offered));
@@ -419,7 +294,7 @@ function drawFate() {
     return h("button", {
       type: "button", class: "row num", "aria-pressed": String(state.cfg === main && state.rate === l.rate),
       "aria-label": `${int(l.rate)} reads per second offered, ${int(r.rps)} answered. ` + parts.map(p => `${p.name}: ${int(p.v)}`).join(". "),
-      onclick: () => follow(main, l.rate, true), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+      onclick: () => follow(main, l.rate, matchMedia("(max-width: 1080px)").matches && "detail"), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
     }, h("b", null, int(l.rate)), bar(parts, scheduledMost, pct(r.completed_window, r.offered)), h("b", null, int(r.rps)));
   }));
 }
@@ -434,7 +309,7 @@ function follow(cfg, rate, scroll) {
   drawBurst();
   if (from) { const again = from.querySelector('[aria-pressed="true"]'); if (again) again.focus({ preventScroll: true }); }
   hideTip();
-  if (scroll) $("burst").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (scroll) $(scroll).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function stage(title, note, parts, whole) {
   return h("div", { class: "stage" }, h("h3", null, title), h("p", null, note), bar(parts, whole),
@@ -443,7 +318,6 @@ function stage(title, note, parts, whole) {
 }
 function drawBurst() {
   const c = state.cfg, l = c.loads.find(x => x.rate === state.rate), r = l.pick, S = dec(r.seconds) + " s";
-  $("burstCfg").textContent = `${c.name}. After the burst, queued reads could still be sent for up to ${dec(r.grace)} s.`;
   $("shortQueue").setAttribute("aria-pressed", String(c === shortQueue && l.rate === 50000));
   $("longQueue").setAttribute("aria-pressed", String(c === longQueue));
   $("back").hidden = c === main || c === longQueue;
@@ -459,9 +333,9 @@ function drawBurst() {
     story += r.missing ? `${int(r.missing)} were sent and never answered.` : r.unsent ? "Every read that was sent was answered." : "";
   }
   $("story").textContent = story.trim();
-  $("which").textContent = l.trials.length > 1
-    ? `Counts are from trial ${r.trial} of ${l.trials.length}, the trial with the median answered rate (${int(r.rps)} reads/s).`
-    : `Counts are from the only trial at this load, which answered ${int(r.rps)} reads/s.`;
+  $("which").textContent = `${c.name}, ${dec(r.grace)} s queue limit. ` + (l.trials.length > 1
+    ? `Trial ${r.trial} of ${l.trials.length}, with the median answered rate of ${int(r.rps)} reads/s.`
+    : `The only trial at this load answered ${int(r.rps)} reads/s.`);
 
   clear("stages",
     stage(`When the ${S} burst ended`, "Reads shown in gray could still be answered.", [
@@ -469,7 +343,7 @@ function drawBurst() {
       { name: "Sent, waiting for an answer", v: r.sent_window - r.completed_window, color: "var(--flight)" },
       { name: "Still in the queue, not sent yet", v: r.offered - r.sent_window, color: "var(--wait)" },
     ], r.offered),
-    stage("At the end of the trial", `Queued reads could still be sent for up to ${dec(r.grace)} s. The driver then waited up to 2 s for the remaining answers.`, fate(r), r.offered));
+    stage("At the end of the trial", "After a wait of up to 2 s for the last answers.", fate(r), r.offered));
 
   const fact = (name, value, note) => h("div", null, h("dt", null, name), h("dd", null, value, h("small", null, note)));
   clear("facts",
@@ -480,30 +354,41 @@ function drawBurst() {
 }
 
 /* ---------- configuration picker ---------- */
-const COLORS = ["#1f5fc4", "#e8742c", "#0a9a80", "#8a4fd0"];
-const chosen = () => state.slots.map((c, i) => c && { c, color: COLORS[i] }).filter(Boolean);
-function toggle(c) {
-  const at = state.slots.indexOf(c), free = state.slots.indexOf(null);
-  if (at >= 0) { if (chosen().length > 1) state.slots[at] = null; }
-  else if (free >= 0) state.slots[free] = c;
+const COLORS = ["#1f5fc4", "#e8742c", "#1ca870", "#701c70", "#c41c54", "#705400", "#548cfc", "#a870a8", "#27313f"];
+const seriesColor = new Map(seriesOrder.map((c, i) => [c, COLORS[i] ?? `hsl(${i * 137.5} 55% 40%)`]));
+const chosen = () => configs.filter(c => state.selected.has(c)).map(c => ({ c, color: seriesColor.get(c) }));
+function selectConfigs(configurations) {
+  state.selected = new Set(configurations);
   drawPicker(); drawCharts(); drawTable();
+}
+function toggle(c) {
+  if (state.selected.has(c) && state.selected.size === 1) return;
+  selectConfigs(state.selected.has(c) ? [...state.selected].filter(item => item !== c) : [...state.selected, c]);
   const again = document.querySelector(`[data-cfg="${configs.indexOf(c)}"]`);
   if (again) again.focus({ preventScroll: true });
 }
 function drawPicker() {
-  const used = chosen().length;
-  clear("groups", [...new Set(configs.map(c => c.group))].map(g => h("div", { class: "group" }, h("h3", null, GROUPS[g] || g),
-    h("div", { class: "opts" }, configs.filter(c => c.group === g).map(c => {
-      const slot = state.slots.indexOf(c), on = slot >= 0, first = c.loads[0].rate, last = c.loads.at(-1).rate;
-      return h("button", {
-        type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on),
-        "aria-disabled": on ? used === 1 && "true" : used === 4 && "true",
-        title: on && used === 1 ? "At least one configuration stays on" : !on && used === 4 ? "Four at most. Turn one off first." : null,
-        onclick: () => toggle(c),
-      }, h("span", { class: "sw", style: on ? "background:" + COLORS[slot] : "" }),
-      h("span", null, c.name, h("small", null, `${first === last ? int(first) : int(first) + " to " + int(last)} reads/s, ${span(c.rows, "seconds", " s")} bursts`)));
-    })))));
-  $("count").textContent = `${used} of ${configs.length} shown. Compare up to four at once.`;
+  const used = state.selected.size;
+  clear("groups", configs.map(c => {
+    const on = state.selected.has(c), only = on && used === 1, first = c.loads[0].rate, last = c.loads.at(-1).rate;
+    const show = e => {
+      const b = e.currentTarget.getBoundingClientRect();
+      showTip(b.left, b.top, c.name, [
+        { value: first === last ? int(first) : int(first) + " to " + int(last), label: "reads/s offered" },
+        { value: span(c.rows, "seconds", " s"), label: "bursts" },
+        ...(only ? [{ value: "Stays on", label: "at least one is needed" }] : []),
+      ]);
+    };
+    return h("button", {
+      type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on), "aria-label": `${c.shortName}: ${c.name}`,
+      "aria-disabled": only && "true", onclick: () => toggle(c),
+      onpointerenter: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+    }, h("span", { class: "sw", style: on ? "background:" + seriesColor.get(c) : "" }), c.shortName);
+  }));
+  $("count").textContent = `${used} of ${configs.length} selected`;
+  $("pickerToggle").textContent = `Configurations (${used})`;
+  $("selectAll").disabled = used === configs.length;
+  $("resetSelection").disabled = used === defaults.length && defaults.every(c => state.selected.has(c));
 }
 
 /* ---------- charts ---------- */
@@ -546,14 +431,19 @@ function plot(host, o) {
     const m = Math.min(o.x.ticks.at(-1), o.y.ticks.at(-1));
     svg.append(s("line", { x1: X(0), y1: Y(0), x2: X(m), y2: Y(m), stroke: "var(--ink-3)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
   }
+  // Reveal the plotted data as a unit. Axes and the pointer overlay stay fixed.
+  const layer = s("g", { class: "measurements" });
+  svg.append(layer);
   const pts = [], labels = [];
   for (const q of o.series) {
     const p = q.pts.filter(d => Number.isFinite(d.y) && Number.isFinite(d.x) && !(o.skipZero && d.y <= 0)).map(d => ({ ...d, q, px: X(d.x), py: Y(d.y) }));
     if (!p.length) continue;
-    if (!o.dots && p.length > 1) svg.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const marks = s("g", { "data-color": q.color });
+    layer.append(marks);
+    if (!o.dots && p.length > 1) marks.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     for (const d of p) {
-      if (d.hi > d.lo) svg.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
-      svg.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
+      if (d.hi > d.lo) marks.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
+      marks.append(s("circle", { cx: d.px, cy: d.py, r: 4.5, fill: q.color, stroke: "#fff", "stroke-width": 2 }));
     }
     pts.push(...p);
     if (!q.quiet && !o.ideal) labels.push(p.at(-1));
@@ -563,7 +453,7 @@ function plot(host, o) {
     const text = o.value(d.y), half = text.length * 4.3, x = Math.max(L + half, Math.min(d.px, W - half - 2)), y = d.py - 12;
     if (placed.some(b => Math.abs(b.x - x) < b.half + half + 4 && Math.abs(b.y - y) < 17)) continue;
     placed.push({ x, y, half });
-    svg.append(s("text", { class: "val", x, y, "text-anchor": "middle" }, text));
+    layer.append(s("text", { class: "val", "data-color": d.q.color, x, y, "text-anchor": "middle" }, text));
   }
 
   const cross = s("line", { y1: T, y2: H - B, stroke: "var(--ink-3)", visibility: "hidden" }), rings = s("g");
@@ -600,100 +490,94 @@ function plot(host, o) {
   host.replaceChildren(svg);
 }
 
+// A small "i" button that opens a native popover. Esc or a click outside closes it.
+let infoCount = 0;
+function info(title, text) {
+  const id = "info" + ++infoCount;
+  return [h("button", { class: "info", type: "button", popovertarget: id, "aria-label": "About " + title }, "i"),
+    h("div", { class: "pop", id, popover: "auto" }, text)];
+}
 function figure(cls, title, note, keys) {
   const host = h("div", { class: "plot" });
-  const node = h("figure", { class: cls }, h("figcaption", null, h("h3", null, title), h("p", null, note)),
-    h("div", { class: "key" }, keys.map(k => h("span", null, h("i", { style: "background:" + k.color }), k.name))), host);
+  const legend = h("div", { class: "key" });
+  let pinned;
+  function highlight(color) {
+    for (const mark of host.querySelectorAll("[data-color]")) {
+      mark.classList.toggle("dim", !!color && mark.dataset.color !== color);
+    }
+  }
+  for (const k of keys) {
+    const swatch = h("i", { style: k.dashed ? "border-top: 2px dashed " + k.color : "background:" + k.color });
+    if (k.dashed || k.color === "#b3bbc5" || keys.filter(entry => !entry.dashed).length < 2) {
+      legend.append(h("span", null, swatch, k.name));
+      continue;
+    }
+    legend.append(h("button", {
+      type: "button", "aria-pressed": "false", "aria-label": "Highlight " + k.name,
+      onpointerenter: e => { if (e.pointerType === "mouse") highlight(k.color); },
+      onpointerleave: () => highlight(pinned),
+      onclick: e => {
+        pinned = pinned === k.color ? null : k.color;
+        for (const key of legend.querySelectorAll("button")) {
+          key.setAttribute("aria-pressed", String(!!pinned && key === e.currentTarget));
+        }
+        highlight(pinned);
+      },
+    }, swatch, k.name));
+  }
+  const node = h("figure", { class: cls }, h("figcaption", { class: "cap" },
+    h("h3", null, title), info(title, [note].flat().join(" "))),
+    keys.length > 1 ? legend : null, host);
   return { node, host };
 }
-// Only the merged build's four-point live reads share the same setup.
-const armLoads = Array.from($("armResults").tBodies[0].rows, row =>
-  Array.from(row.cells, cell => cell.textContent.trim()))
-  .filter(([workload, size, points, seconds]) =>
-    workload === "live" && size === "large" && points === "4" && seconds === "20")
-  .map(cells => {
-    const [rate, delivered, simulator, driver, memory, p99, late, skipped] =
-      cells.slice(4).map(value => Number(value.replaceAll(",", "")));
-    return { rate, delivered, simulator, driver, memory, p99, late, skipped };
-  }).sort((a, b) => a.rate - b.rate);
-
-function drawArmCharts() {
-  if (!armLoads.length) return;
-  $("armChartsSection").hidden = false;
-  const charts = clear("armCharts");
-  const x = linear(armLoads.at(-1).rate, short, 4);
-  const percent = v => dec(v) + "%";
-  function add(title, note, fields, value, ticks, ideal = false) {
-    const series = fields.map(([field, name], i) => ({
-      name, color: COLORS[i], pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
-    }));
-    const keys = ideal ? [
-      { name: "Delivered at " + int(armLoads.at(-1).rate) + " offered: " + value(armLoads.at(-1).delivered), color: series[0].color },
-      { name: "Delivered rate equals offered load (dashed)", color: "var(--ink-3)" },
-    ] : series;
-    const { node, host } = figure(ideal ? "full" : "", title, note, keys);
-    charts.append(node);
-    const max = Math.max(...series.flatMap(q => q.pts.map(p => p.y)));
-    plot(host, {
-      label: title + " against reads offered per second", series, mode: "x", ideal,
-      x, xTitle: "Offered load (reads/s)", y: ideal ? x : linear(max, ticks), value,
-      height: ideal ? 380 : 310,
-      tip: hit => ({
-        title: int(hit[0].x) + " reads/s offered",
-        lines: hit.map(d => ({ color: d.q.color, value: value(d.y), label: d.q.name })),
-      }),
-    });
-  }
-  add("Delivered rate (reads/s)", "The gap below the dashed line shows how many scheduled reads the driver skipped per second.",
-    [["delivered", "Delivered"]], v => dec(v, 2) + " reads/s", short, true);
-  add("CPU usage", "The simulator and driver shared one logical core. Each line shows the share used by one process.",
-    [["simulator", "Simulator"], ["driver", "Driver"]], percent, percent);
-  add("Peak simulator memory (MiB)", "Peak resident memory stayed between 65.0 and 65.1 MiB across the three loads.",
-    [["memory", "Peak RSS"]], v => v.toFixed(1) + " MiB", dec);
-  add("99th percentile latency (ms)", "99% of successful reads completed within this round-trip time.",
-    [["p99", "p99"]], v => v.toFixed(3) + " ms", dec);
-  add("Late replies and skipped reads", "Counts per 20-second trial. Late replies still count as delivered. The driver never sent skipped reads.",
-    [["late", "Late replies"], ["skipped", "Skipped reads"]], int, short);
-}
-
 function drawCharts() {
   hideTip();
-  const picked = chosen(), keys = picked.map(p => ({ name: p.c.full, color: p.color }));
+  const picked = chosen(), keys = picked.map(p => ({ name: p.c.shortName, color: p.color }));
   const make = (xk, yk) => picked.map(({ c, color }) => ({ color, c, pts: c.loads.map(l => ({ x: xk === "rate" ? l.rate : l.med[xk], y: l.med[yk], lo: lo(l.trials, yk), hi: hi(l.trials, yk), l })) }));
   const top = list => Math.max(0, ...list.flatMap(q => q.pts.map(p => p.hi)));
   const farX = list => Math.max(...list.flatMap(q => q.pts.map(p => p.x)));
   const jobs = [];
   const add = (cls, title, note, k, opts) => { const f = figure(cls, title, note, k); jobs.push([f, opts]); return f.node; };
 
-  const rateTip = (value, extra) => hit => ({ title: int(hit[0].x) + " reads/s offered", lines: hit.flatMap(d => [
-    { color: d.q.color, value: value(d.y), label: d.q.c.full },
-    { value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi), label: "across " + plural(d.l.trials.length, "trial") },
-    ...(extra ? extra(d) : [])]) });
+  const rateTip = (value, extra) => hit => {
+    const compact = hit.length > 3 || hit.length * 100 + 64 > innerHeight;
+    return {
+      title: int(hit[0].x) + " reads/s offered" + (compact ? " · medians" : ""),
+      lines: hit.flatMap(d => {
+        const result = { color: d.q.color, value: value(d.y), label: d.q.c.shortName };
+        if (compact) return [result];
+        return [result, {
+          value: d.lo === d.hi ? "Same" : value(d.lo) + " to " + value(d.hi),
+          label: "across " + plural(d.l.trials.length, "trial"),
+        }, ...(extra ? extra(d) : [])];
+      }),
+    };
+  };
 
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
-  const rateKeys = R.map(({ c, color, pts }) => ({
-    name: c.full + " · peak " + int(Math.max(...pts.map(p => p.y))) + " reads/s", color,
-  }));
-  const cpu = [["cpu", "Model server", "Percent of one core. Each worker can use up to 100%."],
-    ["driver", "Load driver", "Percent of one core, for the program that sends the reads."],
-    ["host", "Server and driver", "Percent of all four cores. Other programs are not included."]];
-  const cpuTop = Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
+  const peaks = R.map(({ c, pts }) =>
+    c.shortName + " · " + int(Math.max(...pts.map(p => p.y)))).join("\n");
+  const combined = isWindows ? "of total CPU capacity" : "of all four cores";
+  const cpu = [["cpu", "Model server", isWindows ? ["Server share of total CPU capacity."] : ["Percent of one core.", "Each worker can use up to 100%, so several workers together can pass 100%."]],
+    ["driver", "Load driver", [isWindows ? "Driver share of total CPU capacity." : "Percent of one core.", "The load driver is the program that sends the reads."]],
+    ["host", "Server and driver", [`Percent ${combined}.`, "Other programs are not included."]]];
+  const cpuTop = isWindows ? 100 : Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
   const p95 = P.flatMap(q => q.pts.flatMap(p => [p.lo, p.hi, p.y])).filter(v => v > 0);
 
   const ramOf = c => c.loads.reduce((a, b) => b.med.ram > a.med.ram ? b : a);
   const ramPts = c => { const l = ramOf(c); return [{ x: c.n, y: l.med.ram, lo: lo(l.trials, "ram"), hi: hi(l.trials, "ram"), l }]; };
-  const M = [...configs.filter(c => !state.slots.includes(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
+  const M = [...configs.filter(c => !state.selected.has(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Answered rate during the burst (reads/s)", "Points on the dashed line kept pace with the offered load. Points below it had reads waiting in the queue.", [...rateKeys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
+    add("full", "Throughput (reads/s)", "Replies during the burst. Points show medians and vertical lines show trial ranges.\n\nPeak reads/s\n" + peaks, [...keys, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
       label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
-    add("", "95% latency (log scale)", "95% of answers arrived within this time, counted from the scheduled time. Each gridline is 10 times the one below. Reads that were never sent are left out.", keys, {
+    add("", "95% latency (log scale)", ["95% of answers arrived within this time. Unsent reads are left out.", "Time is counted from the scheduled start of each read. Each gridline is 10 times the one below."], keys, {
       label: "95th percentile latency against reads offered per second", series: P, mode: "x", skipZero: true,
       x: linear(farX(P), short), y: p95.length ? logTime(p95) : linear(1, dec), value: ms, xTitle: "Offered load (reads/s)",
       tip: rateTip(ms, d => [{ value: int(d.l.med.unsent), label: "reads never sent, left out (median)" }]) }),
-    add("", "Queue time after the burst (s)", "Time from the end of the burst to the end of the trial. Times at the queue limit can mean that the driver stopped with reads still unsent.", keys, {
+    add("", "Queue time after the burst (s)", ["Time from the end of the burst to the end of the trial.", "Times at the queue limit can mean that the driver stopped with reads still unsent."], keys, {
       label: "Queue time after the burst against reads offered per second", series: D, mode: "x",
       x: linear(farX(D), short), y: linear(Math.max(.1, top(D)), v => dec(v, 2) + " s"), value: sec, xTitle: "Offered load (reads/s)",
       tip: rateTip(sec, d => [{ value: int(d.l.med.unsent), label: "reads never sent (median)" }]) }),
@@ -703,16 +587,16 @@ function drawCharts() {
         label: name + " CPU against reads answered per second", series: q, height: 290,
         x: linear(farX(q), short, 4), y: linear(k === "host" ? 100 : cpuTop, v => dec(v) + "%", k === "host" ? 5 : 4), value: v => dec(v) + "%", xTitle: "Answered rate (reads/s)",
         tip: ([d]) => ({ title: d.q.c.full, lines: [
-          { color: d.q.color, value: dec(d.y) + "%", label: k === "host" ? "of all four cores" : "of one core" },
+          { color: d.q.color, value: dec(d.y) + "%", label: k === "host" || isWindows ? combined : "of one core" },
           { value: int(d.x), label: "reads/s answered" }, { value: int(d.l.rate), label: "reads/s offered" },
-          ...(k === "host" ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
+          ...(k === "host" && !isWindows ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
     }),
-    add("full", "Server memory by number of controllers (MiB)", "Peak memory of all server workers added together. Memory shared between workers can be counted more than once.", [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
+    add("full", "Server memory by number of controllers (MiB)", ["Peak memory of all server workers added together.", "Memory shared between workers can be counted more than once."], picked.length === configs.length ? keys : [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
       label: "Server memory against number of controllers", series: M, dots: true, height: 320,
       x: sizes(configs.map(c => c.n)), y: linear(top(M), dec), value: v => dec(v) + " MiB", xTitle: "Simulated controllers (log scale)",
       tip: ([d]) => ({ title: d.q.c.full, lines: [
         { color: d.q.color, value: dec(d.y) + " MiB", label: "summed peak memory, highest load median" },
-        { value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }] }) }));
+        ...(isWindows ? [] : [{ value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }])] }) }));
   $("charts").querySelectorAll("figure").forEach((n, i) => plot(jobs[i][0].host, jobs[i][1]));
 }
 
@@ -731,13 +615,13 @@ const COLS = [
   ["Over 1 s", "reads", m => int(m.late1000)],
   ["Longest queue", "reads", m => int(m.peak_queue)],
   ["Queue time", "after burst", m => sec(m.drain)],
-  ["Server CPU", "of one core", m => dec(m.cpu) + "%"],
-  ["Driver CPU", "of one core", m => dec(m.driver) + "%"],
-  ["Combined CPU", "of four cores", m => dec(m.host) + "%"],
+  ["Server CPU", isWindows ? "of total capacity" : "of one core", m => dec(m.cpu) + "%"],
+  ["Driver CPU", isWindows ? "of total capacity" : "of one core", m => dec(m.driver) + "%"],
+  ["Combined CPU", isWindows ? "of total capacity" : "of four cores", m => dec(m.host) + "%"],
   ["Memory", "server, MiB", m => dec(m.ram)],
   ["Controller updates", "", m => int(m.updates)],
   ["Late update steps", "", m => int(m.overdue)],
-  ["Hottest", "any trial", (m, t) => dec(hi(t, "temp")) + " °C"],
+  ...(isWindows ? [] : [["Hottest", "any trial", (m, t) => dec(hi(t, "temp")) + " °C"]]),
   ["Trials", "", (m, t) => String(t.length)],
 ];
 function worst(m, trials, k) {
@@ -747,6 +631,8 @@ function worst(m, trials, k) {
 function drawTable() {
   const colors = new Map(chosen().map(p => [p.c, p.color]));
   const list = state.all ? configs : [...colors.keys()];
+  const shown = list.reduce((sum, config) => sum + config.rows.length, 0);
+  $("tableTitle").textContent = `Results by load, ${plural(shown, "trial")}`;
   $("tSel").setAttribute("aria-pressed", String(!state.all));
   $("tAll").setAttribute("aria-pressed", String(state.all));
   clear("table",
@@ -755,7 +641,7 @@ function drawTable() {
     list.map(c => h("tbody", null,
       h("tr", { class: "cfg" }, h("th", { colspan: COLS.length + 1, scope: "colgroup" }, h("span", null, sw(colors.get(c) || "#b3bbc5"), `${c.full}, ${span(c.rows, "seconds", " s")} bursts, ${span(c.rows, "grace", " s")} queue limit`))),
       c.loads.map(l => h("tr", { class: "d" },
-        h("th", { scope: "row" }, h("button", { type: "button", title: "Show this burst in detail", onclick: () => follow(c, l.rate, true) }, int(l.rate))),
+        h("th", { scope: "row" }, h("button", { type: "button", title: "Show this burst in detail", onclick: () => follow(c, l.rate, "burst") }, int(l.rate))),
         COLS.map(col => h("td", null, col[2](l.med, l.trials))))))));
   fades();
 }
@@ -769,12 +655,14 @@ function fades() {
 /* ---------- method ---------- */
 function drawMethod() {
   const list = (id, pairs) => clear(id, pairs.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b))));
-  list("limits", DATA.limits);
+  $("download").textContent = `Download CSV (${plural(rows.length, "trial")})`;
+  list("limits", data.limits || []);
   list("defs", [
     ["Offered load", "Reads scheduled per second, whether or not the server keeps pace."],
     ["Queue", "Each worker takes up to 64 reads at once. The rest wait in the driver until there is room."],
     ["Queue limit", "How long the driver may keep sending queued reads after the burst. It then waits up to 2 s for the remaining answers."],
     ["Answered rate", "Answers received during the burst, divided by its length. Later answers do not raise this rate."],
+    ["Burst bars", "Each bar shows the trial with the median answered rate. Its percentage is the share answered during the burst."],
     ["Answered", "All answers, including those that arrive after the burst."],
     ["Never sent", "Scheduled minus sent. These reads were still queued when sending stopped."],
     ["Lost", "Sent minus answered. The server was given the read, but no answer came back."],
@@ -786,6 +674,12 @@ function drawMethod() {
 }
 
 /* ---------- start ---------- */
+$("pickerToggle").addEventListener("click", e => {
+  const button = e.currentTarget;
+  button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+});
+$("selectAll").addEventListener("click", () => selectConfigs(configs));
+$("resetSelection").addEventListener("click", () => selectConfigs(defaults));
 $("shortQueue").addEventListener("click", () => follow(shortQueue, 50000));
 $("longQueue").addEventListener("click", () => follow(longQueue, 50000));
 $("back").addEventListener("click", () => follow(main, main.loads.at(-1).rate));
@@ -797,11 +691,14 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;                          // a phone's address bar changes only the height
   width = innerWidth;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => { drawCharts(); drawArmCharts(); fades(); });
+  frame = requestAnimationFrame(() => { drawCharts(); fades(); });
 });
 drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
-drawArmCharts();
+// The report was hidden while the page loaded, so go to a linked section now that it has its full height.
+const linked = $(location.hash.slice(1));
+if (linked) linked.scrollIntoView();
 })();
 </script>
+<script src="./benchmark_motion.js"></script>
 </body>
 </html>
