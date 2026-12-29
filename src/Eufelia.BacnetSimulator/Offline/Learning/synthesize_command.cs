@@ -7,13 +7,14 @@ namespace Eufelia.FieldNode.Offline;
 internal static class SynthesizeCommand
 {
     private const string Usage = "offline synthesize --input HISTORY " +
-        "(--review PRIVATE.json | --out SITE.json [--map PRIVATE.json] [--report REPORT.json])";
+        "(--review PRIVATE.json | --out SITE.json [--map PRIVATE.json] [--report REPORT.json] " +
+        "[--noise shared|per-point] [--seed INTEGER])";
 
     private sealed record Mapping(string Point, int Group, bool Ambiguous, string Basis, bool Occupancy);
     private sealed record Profile(double[] Level, bool[] Available, bool Binary, double Noise);
 
     public static int Run(string[] args) => LearningCli.Execute(args, Usage,
-        ["--input", "--out", "--review", "--map", "--report"], options =>
+        ["--input", "--out", "--review", "--map", "--report", "--noise", "--seed"], options =>
         {
             var grid = HistoryGrid.Load(options["--input"]);
             if (options.TryGetValue("--review", out var review))
@@ -23,9 +24,14 @@ internal static class SynthesizeCommand
                 return;
             }
             var mapping = options.TryGetValue("--map", out var file) ? ReadMap(grid, file) : Infer(grid);
-            var site = Generate(grid, mapping);
+            string mode = options.GetValueOrDefault("--noise", "per-point");
+            if (mode is not ("shared" or "per-point")) throw new ArgumentException(Usage);
+            int? seed = options.TryGetValue("--seed", out var raw) ? int.Parse(raw) : null;
+            if (mode == "per-point") seed ??= 1;
+            var profiles = grid.Channels.Select(c => Fit(grid, c)).ToArray();
+            var site = Generate(grid, mapping, profiles, mode, seed);
             var simulator = new CompiledSite(site, new Options(), true);
-            var report = SyntheticComparison.Compare(grid, simulator);
+            var report = SyntheticComparison.Compare(grid, simulator, profiles.Select(p => p.Level).ToArray(), mode, seed);
             var output = options["--out"];
             var reportFile = options.GetValueOrDefault("--report", output + ".report.json");
             if (File.Exists(reportFile) || string.Equals(Path.GetFullPath(output), Path.GetFullPath(reportFile),
@@ -105,9 +111,8 @@ internal static class SynthesizeCommand
         return new(level, available, model.Binary, model.Noise);
     }
 
-    private static SiteTemplate Generate(HistoryGrid grid, Mapping[] mapping)
+    private static SiteTemplate Generate(HistoryGrid grid, Mapping[] mapping, Profile[] profiles, string mode, int? seed)
     {
-        var profiles = grid.Channels.Select(c => Fit(grid, c)).ToArray();
         var devices = new List<DeviceTemplate>();
         foreach (var group in Enumerable.Range(0, mapping.Length).GroupBy(i => mapping[i].Group))
         {
@@ -135,7 +140,11 @@ internal static class SynthesizeCommand
                     var behavior = Schedule(h => p.Noise == 0 ? Constant(p.Level[h]) : new BehaviorSpec
                     {
                         Kind = "diurnal", Min = p.Level[h], Max = p.Level[h], NoiseAmp = Math.Sqrt(3) * p.Noise,
-                        Seed = 1000 * id + h
+                        // A site seed lets the compiler mix in the point ID. Shared mode
+                        // instead varies just the controller and hour, as in the original export.
+                        Seed = mode == "shared" && seed is int shared
+                            ? (int)(SiteRandom.Sample(shared, (uint)id, 0, h) * int.MaxValue)
+                            : 1000 * id + h
                     });
                     points.Add(new(key, Units: Unit(grid.Channels[j].UnitBefore(grid.Test)), Initial: p.Level[0], Behavior: behavior));
                 }
@@ -144,7 +153,8 @@ internal static class SynthesizeCommand
             devices.Add(new((uint)id, $"Equipment{id:D3}", points.ToArray(),
                 Network: id == 1 ? null : (ushort)1, Mac: (byte)(id - 1)));
         }
-        return new("synthetic", "Synthetic building", devices.ToArray(), "Simulated hourly schedules in UTC.");
+        return new("synthetic", "Synthetic building", devices.ToArray(), "Simulated hourly schedules in UTC.",
+            Seed: mode == "per-point" ? seed : null);
     }
 
     private static Units Unit(string raw) => raw.Trim().ToLowerInvariant() switch
