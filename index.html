@@ -449,7 +449,7 @@ function docs(id, view) {
   bindRecording(m, s, '#console video', './media/simulator_console.mp4')
   return m
 }
-docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a><a class="btn" href="./simulator_benchmark.html">Simulator benchmark</a><a class="btn" href="./benchmark.html">Pi prototype</a></div><div class="fx">${FACTS}</div></div>
+docs('dl1', s => `<div class="dc">${top(s, true)}${s.who === 'agent' ? agentView(s) : `<div class="dp sc" data-doc><div class="hr"><h1>Eufelia BACnet Simulator</h1><p>Test your BACnet client against ten simulated controllers. Inject a fault, override a point and watch the building respond.</p><div class="row"><a class="btn main" href="#start">Quick Start</a><a class="btn" href="#api">REST & SSE API</a><a class="btn" href="./benchmark.html">Benchmarks</a></div><div class="fx">${FACTS}</div></div>
   <section id="lab" data-sec="lab" class="bare">${recording(s)}</section>${sect('start', ...QL, quick(s))}${sect('console', ...LL, webConsole())}${rest4(s)}<footer>MIT license · Copyright (c) 2026 Suraj Mandal</footer></div>`}</div>`)
 }
 

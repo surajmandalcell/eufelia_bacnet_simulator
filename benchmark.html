@@ -4,34 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Raspberry Pi Zero 2 W model benchmark | Eufelia BACnet Simulator</title>
-<meta name="description" content="Local read capacity and latency of an isolated Python and C model prototype on a Raspberry Pi Zero 2 W, with charts and data from 82 trials.">
+<title>ARM64 simulator and Raspberry Pi prototype benchmarks | Eufelia BACnet Simulator</title>
+<meta name="description" content="Charts and raw data from 57 BACnet/IP simulator trials on ARM64 and 82 local model prototype trials on a Raspberry Pi Zero 2 W.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="stylesheet" href="./benchmark.css">
+<style>
+.top .wrap, .top nav { flex-wrap: wrap; }
+@media (min-width: 561px) {
+  #arm64, #pi { scroll-margin-top: 72px; }
+}
+</style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./"><img src="./eufelia.svg" width="24" height="24" alt="">Eufelia BACnet Simulator</a>
     <nav aria-label="Project">
+      <a href="#arm64">ARM64 simulator</a>
+      <a href="#pi">Pi prototype</a>
       <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
-      <a href="./ceiling.csv" download>Download CSV</a>
     </nav>
   </div>
 </header>
 
-<noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+<main>
+  <div class="hero wrap" id="arm64">
+    <div class="intro">
+      <div>
+        <p class="kind">ARM64 simulator benchmark · 57 trials</p>
+        <h1>8,620 reads per second with 250 simulated controllers</h1>
+        <p class="summary">At a target of 10,000 reads per second, the client skipped about 14% of its scheduled requests. Every request it sent received a valid reply. Many replies arrived after the 0.1 ms deadline.</p>
+      </div>
+      <aside class="scope" aria-labelledby="setup">
+        <h2 id="setup">Test setup and scope</h2>
+        <dl>
+          <div><dt>Software</dt><dd>Eufelia BACnet Simulator · .NET 10</dd></div>
+          <div><dt>Computer</dt><dd>ARM Neoverse-N1 virtual machine with four CPUs and 23.4 GiB RAM</dd></div>
+          <div><dt>Transport</dt><dd>BACnet/IP on loopback</dd></div>
+          <div><dt>One read</dt><dd>Four values from one routed station while the full site ran</dd></div>
+          <div><dt>Duration</dt><dd>Three 20-second trials per load</dd></div>
+          <div><dt>Other test</dt><dd><a href="#pi">Raspberry Pi Zero 2 W prototype · 82 trials</a></dd></div>
+        </dl>
+      </aside>
+    </div>
+    <dl class="stats">
+      <div class="stat"><dt>Values per second</dt><dd class="value">34,480</dd><dd class="note">Four values per successful read</dd></div>
+      <div class="stat"><dt>Simulator CPU</dt><dd class="value">60.9%</dd><dd class="note">The client used the other 39.1% of the same core</dd></div>
+      <div class="stat"><dt>Peak simulator memory</dt><dd class="value">65.0<small>MiB</small></dd><dd class="note">Resident memory at the highest load</dd></div>
+      <div class="stat"><dt>99th percentile latency</dt><dd class="value">0.163<small>ms</small></dd><dd class="note">Round trip for successful reads</dd></div>
+    </dl>
+    <div class="fate">
+      <h2>How many scheduled reads did the client complete?</h2>
+      <p class="sub">The driver kept one request outstanding. When it fell behind, it skipped expired slots. Late replies still count as delivered.</p>
+      <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
+      <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
+      <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
+      <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
+      <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
+      <p class="hint">These short trials measure a client and server sharing one core. The server’s independent limit, sustained operating rate and Raspberry Pi capacity remain unknown.</p>
+    </div>
+  </div>
+  <section class="block" id="armChartsSection" hidden>
+    <div class="wrap">
+      <h2>ARM64 performance by offered load</h2>
+      <p class="lede">Each point shows the median of three 20-second trials with 250 controllers and four values per read. Hover, tap or use the arrow keys to inspect each load.</p>
+      <div class="charts" id="armCharts"></div>
+    </div>
+  </section>
 
-<main id="empty" class="wrap empty" hidden>
+  <section class="block">
+    <div class="wrap">
+      <h2>Short trials on the merged build</h2>
+      <p class="lede">Across nine read trials, all 949,184 attempted requests succeeded. Of those replies, 426,713 were late. The client skipped 100,816 slots. Six more trials measured forecast jobs.</p>
+      <div class="scroll" role="region" aria-label="Merged build results" tabindex="0">
+<table aria-label="Merged build results" id="armResults">
+<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>2,500</td><td>2,400.13</td><td>49.7</td><td>14.2</td><td>65.0</td><td>0.642</td><td>779</td><td>1,996</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>5,000</td><td>4,731.32</td><td>63.8</td><td>25.5</td><td>65.1</td><td>0.181</td><td>10,089</td><td>5,371</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>10,000</td><td>8,620.08</td><td>60.9</td><td>39.1</td><td>65.0</td><td>0.163</td><td>134,793</td><td>27,593</td><td>0</td></tr>
+<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>21.6</td><td>0.1</td><td>42.5</td><td>229.917</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>28.0</td><td>0.1</td><td>43.6</td><td>300.800</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+      <p class="hint">Each row shows medians from three trials. Failed counts all failures across the three. Scroll horizontally for all columns.</p>
+      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Download 15 trials (ZIP)</a><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a></p>
+    </div>
+  </section>
+  <section class="block">
+    <div class="wrap">
+      <h2>One-minute trials on the earlier build</h2>
+      <p class="lede">Across 18 live trials, all 749,602 attempted requests succeeded. Of those replies, 6,066 arrived late. The client skipped 6,398 slots.</p>
+      <div class="scroll" role="region" aria-label="One-minute results" tabindex="0">
+<table aria-label="One-minute results">
+<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.0</td><td>1.1</td><td>52.7</td><td>0.708</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>1,000</td><td>992.66</td><td>19.4</td><td>6.8</td><td>54.3</td><td>0.490</td><td>458</td><td>440</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>small</td><td>4</td><td>60</td><td>1,000</td><td>991.69</td><td>19.7</td><td>7.8</td><td>54.6</td><td>0.547</td><td>492</td><td>498</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.2</td><td>1.0</td><td>67.1</td><td>1.799</td><td>3</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>1,000</td><td>989.66</td><td>19.1</td><td>7.0</td><td>68.6</td><td>0.520</td><td>550</td><td>620</td><td>0</td></tr>
+<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>60</td><td>1,000</td><td>989.86</td><td>20.4</td><td>7.4</td><td>69.0</td><td>0.629</td><td>536</td><td>608</td><td>0</td></tr>
+<tr class="d"><th scope="row">engine</th><td>small</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>0.5</td><td>0.1</td><td>44.1</td><td>0.804</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">engine</th><td>large</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>2.5</td><td>0.2</td><td>50.6</td><td>7.780</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">replay</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>8.5</td><td>0.1</td><td>32.5</td><td>280.998</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">replay</th><td>large</td><td>–</td><td>60</td><td>1</td><td>0.11</td><td>5.4</td><td>0.2</td><td>39.1</td><td>8,793.363</td><td>7</td><td>53</td><td>0</td></tr>
+<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>20.3</td><td>0.1</td><td>40.8</td><td>217.076</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>25.5</td><td>0.1</td><td>42.2</td><td>269.208</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">scenario</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>21.3</td><td>0.1</td><td>39.3</td><td>232.984</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="d"><th scope="row">scenario</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>36.4</td><td>0.1</td><td>40.5</td><td>411.020</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+      <p class="hint">These runs preceded corrections to history aggregation, timestamp rounding and seed compilation. Use the short trials above for the latest forecast measurements.</p>
+      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Download 42 trials (ZIP)</a></p>
+    </div>
+  </section>
+  <section class="block">
+    <div class="wrap">
+      <h2>How to read the results</h2>
+      <div class="method">
+        <div><h3>Workloads</h3><dl>
+          <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values.</dd></div>
+          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Median p99 scan times were 0.180 ms and 6.781 ms. The table also includes communication with the driver.</dd></div>
+          <div><dt>Replay</dt><dd>At maximum clock speed, 100 recorded days take about 8.64 seconds to play. Each large trial completed seven jobs while the CPU spent much of its time waiting for the clock.</dd></div>
+          <div><dt>Forecast</dt><dd>Each job fits one synthetic series of 35 or 100 days. This measures processing cost. Forecast accuracy requires independent building data.</dd></div>
+          <div><dt>Scenario</dt><dd>Each job compares one day of normal and alternate weather across 10 or 48 zones.</dd></div>
+        </dl></div>
+        <div><h3>Measurement method</h3><dl>
+          <div><dt>Throughput</dt><dd>Successful reads, scans or whole offline jobs per second. A failed operation is a timeout, invalid reply or unsuccessful job.</dd></div>
+          <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. Higher targets give the client less time before a reply counts as late.</dd></div>
+          <div><dt>Resources</dt><dd>CPU percentages refer to one logical core. Each driver shared a core with its child process. Other trials ran concurrently on separate cores. The host exposed no temperature sensor.</dd></div>
+          <div><dt>Host</dt><dd>Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
+          <div><dt>Reproduction</dt><dd>Follow the <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks">benchmark guide</a>. For the merged build, repeat each four-point load three times on CPU 1. Run three 30-second forecast trials per size at one job/s on CPU 0.</dd></div>
+        </dl></div>
+      </div>
+      <p class="legend"><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">ARM64 results on GitHub</a></p>
+    </div>
+  </section>
+
+<div id="pi">
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+
+<div id="empty" class="wrap empty" hidden>
   <h1>The results did not load</h1>
   <p class="summary">All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
-</main>
+</div>
 
-<main id="report" hidden>
+<div id="report" hidden>
   <div class="hero wrap">
     <div class="intro">
       <div>
-        <p class="kind">Simulation prototype benchmark</p>
+        <p class="kind">Raspberry Pi prototype benchmark · 82 trials</p>
         <h1>About 20,000 local reads per second on a Raspberry Pi Zero 2 W</h1>
         <p class="summary">With 4,096 models, the Pi returned 95% of reads within 33 ms at a load of 20,000 reads/s. At 50,000 reads/s, clearing a four-second burst took another 5.69 seconds.</p>
       </div>
@@ -42,7 +167,8 @@
           <div><dt>Computer</dt><dd>One Raspberry Pi Zero 2 W</dd></div>
           <div><dt>Transport</dt><dd>Local Unix sockets, no network</dd></div>
           <div><dt>One read</dt><dd>A JSON reply with ten values</dd></div>
-          <div><dt>Related report</dt><dd><a href="./simulator_benchmark.html">.NET simulator throughput and BACnet/IP rates on ARM64</a></dd></div>
+          <div><dt>Raw data</dt><dd><a href="./ceiling.csv" download>Download CSV</a></dd></div>
+          <div><dt>Other test</dt><dd><a href="#arm64">.NET simulator throughput and BACnet/IP rates on ARM64</a></dd></div>
         </dl>
       </aside>
     </div>
@@ -85,7 +211,7 @@
   <section class="block">
     <div class="wrap">
       <h2>Compare the test configurations</h2>
-      <p class="lede">Each point is the median of its trials. The thin vertical line through a point runs from the lowest trial to the highest.</p>
+      <p class="lede">Each point shows the median. Vertical lines show the range of trials. When two configurations overlap, hover or tap the point to see both results.</p>
       <div class="groups" id="groups"></div>
       <p class="count" id="count" aria-live="polite"></p>
       <div class="charts" id="charts"></div>
@@ -117,11 +243,13 @@
       </div>
     </div>
   </section>
+</div>
+</div>
 </main>
 
 <footer class="foot">
   <div class="wrap">
-    <span>Raw data: 82 trials, 34 columns</span>
+    <span>ARM64 simulator · 57 trials · Pi prototype · 82 trials, 34 columns</span>
     <nav aria-label="Footer">
       <a href="./ceiling.csv" download>Download ceiling.csv</a>
       <a href="./">Simulator home</a>
@@ -477,6 +605,56 @@ function figure(cls, title, note, keys) {
     h("div", { class: "key" }, keys.map(k => h("span", null, h("i", { style: "background:" + k.color }), k.name))), host);
   return { node, host };
 }
+// Only the merged build's four-point live reads share the same setup.
+const armLoads = Array.from($("armResults").tBodies[0].rows, row =>
+  Array.from(row.cells, cell => cell.textContent.trim()))
+  .filter(([workload, size, points, seconds]) =>
+    workload === "live" && size === "large" && points === "4" && seconds === "20")
+  .map(cells => {
+    const [rate, delivered, simulator, driver, memory, p99, late, skipped] =
+      cells.slice(4).map(value => Number(value.replaceAll(",", "")));
+    return { rate, delivered, simulator, driver, memory, p99, late, skipped };
+  }).sort((a, b) => a.rate - b.rate);
+
+function drawArmCharts() {
+  if (!armLoads.length) return;
+  $("armChartsSection").hidden = false;
+  const charts = clear("armCharts");
+  const x = linear(armLoads.at(-1).rate, short, 4);
+  const percent = v => dec(v) + "%";
+  function add(title, note, fields, value, ticks, ideal = false) {
+    const series = fields.map(([field, name], i) => ({
+      name, color: COLORS[i], quiet: ideal, pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
+    }));
+    const keys = ideal ? [
+      { name: "Delivered at " + int(armLoads.at(-1).rate) + " offered: " + value(armLoads.at(-1).delivered), color: series[0].color },
+      { name: "Delivered rate equals offered load (dashed)", color: "var(--ink-3)" },
+    ] : series;
+    const { node, host } = figure(ideal ? "full" : "", title, note, keys);
+    charts.append(node);
+    const max = Math.max(...series.flatMap(q => q.pts.map(p => p.y)));
+    plot(host, {
+      label: title + " against reads offered per second", series, mode: "x", ideal,
+      x, xTitle: "Offered load (reads/s)", y: ideal ? x : linear(max, ticks), value,
+      height: ideal ? 380 : 310,
+      tip: hit => ({
+        title: int(hit[0].x) + " reads/s offered",
+        lines: hit.map(d => ({ color: d.q.color, value: value(d.y), label: d.q.name })),
+      }),
+    });
+  }
+  add("Delivered rate (reads/s)", "The gap below the dashed line shows how many scheduled reads the driver skipped per second.",
+    [["delivered", "Delivered"]], v => dec(v, 2) + " reads/s", short, true);
+  add("CPU usage", "The simulator and driver shared one logical core. Each line shows the share used by one process.",
+    [["simulator", "Simulator"], ["driver", "Driver"]], percent, percent);
+  add("Peak simulator memory (MiB)", "Peak resident memory stayed between 65.0 and 65.1 MiB across the three loads.",
+    [["memory", "Peak RSS"]], v => v.toFixed(1) + " MiB", dec);
+  add("99th percentile latency (ms)", "99% of successful reads completed within this round-trip time.",
+    [["p99", "p99"]], v => v.toFixed(3) + " ms", dec);
+  add("Late replies and skipped reads", "Counts per 20-second trial. Late replies still count as delivered. The driver never sent skipped reads.",
+    [["late", "Late replies"], ["skipped", "Skipped reads"]], int, short);
+}
+
 function drawCharts() {
   hideTip();
   const picked = chosen(), keys = picked.map(p => ({ name: p.c.full, color: p.color }));
@@ -578,9 +756,10 @@ function drawTable() {
   fades();
 }
 function fades() {
-  const n = $("scroll");
-  n.classList.toggle("l", n.scrollLeft > 2);
-  n.classList.toggle("r", n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+  for (const n of document.querySelectorAll(".scroll")) {
+    n.classList.toggle("l", n.scrollLeft > 2);
+    n.classList.toggle("r", n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+  }
 }
 
 /* ---------- method ---------- */
@@ -608,15 +787,16 @@ $("longQueue").addEventListener("click", () => follow(longQueue, 50000));
 $("back").addEventListener("click", () => follow(main, main.loads.at(-1).rate));
 $("tSel").addEventListener("click", () => { state.all = false; drawTable(); });
 $("tAll").addEventListener("click", () => { state.all = true; drawTable(); });
-$("scroll").addEventListener("scroll", fades, { passive: true });
+for (const n of document.querySelectorAll(".scroll")) n.addEventListener("scroll", fades, { passive: true });
 let width = innerWidth, frame = 0;
 addEventListener("resize", () => {
   if (innerWidth === width) return;                          // a phone's address bar changes only the height
   width = innerWidth;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => { drawCharts(); fades(); });
+  frame = requestAnimationFrame(() => { drawCharts(); drawArmCharts(); fades(); });
 });
 drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
+drawArmCharts();
 })();
 </script>
 </body>
