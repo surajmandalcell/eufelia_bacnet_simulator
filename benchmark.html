@@ -9,77 +9,57 @@
 <meta name="description" content="Charts and raw data from 57 BACnet/IP simulator trials on ARM64 and 82 local model prototype trials on a Raspberry Pi Zero 2 W.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="stylesheet" href="./benchmark.css">
-<style>
-.top .wrap, .top nav { flex-wrap: wrap; }
-@media (min-width: 561px) {
-  #arm64, #pi { scroll-margin-top: 72px; }
-}
-</style>
+<script>document.documentElement.dataset.view = /^#(pi|compare|burst)$/.test(location.hash) ? "pi" : "arm64";</script>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./"><img src="./eufelia.svg" width="24" height="24" alt="">Eufelia BACnet Simulator</a>
-    <nav aria-label="Project">
-      <a href="#arm64">ARM64 simulator</a>
-      <a href="#pi">Pi prototype</a>
-      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
-    </nav>
+    <nav class="tabs" id="tabs" aria-label="Benchmark"><a href="#arm64">ARM64 simulator</a><a href="#pi">Pi Zero 2 W</a></nav>
+    <a class="repo" href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
   </div>
 </header>
 
 <main>
-  <div class="hero wrap" id="arm64">
-    <div class="intro">
-      <div>
-        <p class="kind">ARM64 simulator · 57 trials</p>
-        <h1>8,620 reads per second with 250 simulated controllers</h1>
-        <p class="summary">At a target of 10,000 reads per second, the client skipped about 14% of its scheduled requests. Every request it sent received a valid reply. Many replies arrived after the 0.1 ms deadline.</p>
-      </div>
-      <aside class="scope" aria-labelledby="setup">
-        <h2 id="setup">Test setup and scope</h2>
-        <dl>
-          <div><dt>Software</dt><dd>Eufelia BACnet Simulator · .NET 10</dd></div>
-          <div><dt>Computer</dt><dd>ARM Neoverse-N1 virtual machine with four CPUs and 23.4 GiB RAM</dd></div>
-          <div><dt>Transport</dt><dd>BACnet/IP on loopback</dd></div>
-          <div><dt>One read</dt><dd>Four values from one routed station while the full site ran</dd></div>
-          <div><dt>Duration</dt><dd>Three 20-second trials per load</dd></div>
-        </dl>
-      </aside>
-    </div>
-    <dl class="stats">
-      <div class="stat"><dt>Values per second</dt><dd class="value">34,480</dd><dd class="note">Four values per successful read</dd></div>
-      <div class="stat"><dt>Simulator CPU</dt><dd class="value">60.9%</dd><dd class="note">The client used the other 39.1% of the same core</dd></div>
-      <div class="stat"><dt>Peak simulator memory</dt><dd class="value">65.0<small>MiB</small></dd><dd class="note">Resident memory at the highest load</dd></div>
-      <div class="stat"><dt>99th percentile latency</dt><dd class="value">0.163<small>ms</small></dd><dd class="note">Round trip for successful reads</dd></div>
+<div class="wrap title">
+  <h1>Benchmark</h1>
+</div>
+
+<div class="view" id="arm64">
+  <div class="wrap">
+    <p class="context">BACnet/IP loopback · 250 controllers · 4 values per read · 10,000 reads/s offered</p>
+    <dl class="stats num">
+      <div class="stat"><dt>Throughput</dt><dd class="value">8,620<small>reads/s</small></dd><dd class="note">14% skipped by client</dd></div>
+      <div class="stat"><dt>Simulator CPU</dt><dd class="value">60.9%</dd><dd class="note">One shared core</dd></div>
+      <div class="stat"><dt>Peak memory</dt><dd class="value">65.0<small>MiB</small></dd><dd class="note">Simulator RSS</dd></div>
+      <div class="stat"><dt>p99 latency</dt><dd class="value">0.163<small>ms</small></dd><dd class="note">Round trip</dd></div>
     </dl>
-    <div class="fate">
-      <h2>How many scheduled reads did the client complete?</h2>
-      <p class="sub">The client and simulator shared one CPU core.</p>
-      <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
-      <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
-      <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
-      <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
-      <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
-      <details class="more">
-        <summary>Counting method and limits</summary>
-        <p>The driver kept one request outstanding. When it fell behind, it skipped expired slots. Late replies still count as delivered.</p>
-        <p>The server’s independent limit, sustained operating rate and Raspberry Pi capacity remain unknown.</p>
-      </details>
-    </div>
   </div>
+
   <section class="block" id="armChartsSection" hidden>
     <div class="wrap">
-      <h2>ARM64 performance by offered load</h2>
-      <p class="lede">Median of three 20-second trials, with 250 controllers and four values per read.</p>
       <div class="charts" id="armCharts"></div>
     </div>
   </section>
 
   <section class="block">
-    <div class="wrap">
-      <h2>Short trials on the merged build</h2>
-      <p class="lede">All 949,184 attempted reads succeeded. 426,713 replies were late, and the client skipped 100,816 slots.</p>
+    <div class="wrap fate">
+      <h2>Read delivery</h2>
+      <p class="sub">Late replies count as delivered.</p>
+      <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
+      <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
+      <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
+      <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
+      <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <details class="data">
+      <summary>Tables, method and downloads</summary>
+      <div class="item">
+      <h3>Merged build, 15 trials</h3>
+      <p class="sub">Medians of three trials per row. Failed counts all three. All 949,184 attempted reads succeeded, 426,713 replies were late, and the client skipped 100,816 slots.</p>
       <div class="scroll" role="region" aria-label="Merged build results" tabindex="0">
 <table aria-label="Merged build results" id="armResults">
 <thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
@@ -92,17 +72,10 @@
 </tbody>
 </table>
 </div>
-      <details class="more">
-        <summary>About this table</summary>
-        <p>Each row shows medians from three trials. Failed counts all failures across the three. Nine trials measured reads and six measured forecast jobs.</p>
-      </details>
-      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Download 15 trials (ZIP)</a><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a></p>
-    </div>
-  </section>
-  <section class="block">
-    <div class="wrap">
-      <h2>One-minute trials on the earlier build</h2>
-      <p class="lede">All 749,602 attempted live reads succeeded. 6,066 replies were late, and the client skipped 6,398 slots.</p>
+      </div>
+      <div class="item">
+      <h3>Earlier build, 42 one-minute trials</h3>
+      <p class="sub">Medians of three trials per row. These runs came before corrections to history aggregation, timestamp rounding and seed compilation, so use the merged build for forecast results. All 749,602 attempted live reads succeeded, 6,066 replies were late, and the client skipped 6,398 slots.</p>
       <div class="scroll" role="region" aria-label="One-minute results" tabindex="0">
 <table aria-label="One-minute results">
 <thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
@@ -124,71 +97,80 @@
 </tbody>
 </table>
 </div>
-      <p class="hint">Engine scans alone had a median p99 of 0.180 ms for the small lab and 6.781 ms for the large campus.</p>
-      <details class="more">
-        <summary>These trials came before three corrections</summary>
-        <p>These runs preceded corrections to history aggregation, timestamp rounding and seed compilation. Use the short trials above for the latest forecast measurements.</p>
-        <p>Each row shows medians from three trials. The live read totals cover 18 trials.</p>
-      </details>
-      <p class="legend"><a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Download 42 trials (ZIP)</a></p>
-    </div>
-  </section>
-  <section class="block">
-    <div class="wrap">
-      <h2>How to read the results</h2>
-      <div class="method">
-        <details><summary><h3>Workloads</h3></summary><dl>
-          <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values.</dd></div>
-          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Latency in the table also includes communication with the driver.</dd></div>
+      </div>
+      <div class="item method">
+        <div><h3>Workloads</h3><dl>
+          <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values from one routed station while the full site ran.</dd></div>
+          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Latency in the table also includes communication with the driver. Scans alone had a median p99 of 0.180 ms for the small lab and 6.781 ms for the large campus.</dd></div>
           <div><dt>Replay</dt><dd>At maximum clock speed, 100 recorded days take about 8.64 seconds to play. Each large trial completed seven jobs while the CPU spent much of its time waiting for the clock.</dd></div>
           <div><dt>Forecast</dt><dd>Each job fits one synthetic series of 35 or 100 days. This measures processing cost. Forecast accuracy requires independent building data.</dd></div>
           <div><dt>Scenario</dt><dd>Each job compares one day of normal and alternate weather across 10 or 48 zones.</dd></div>
-        </dl></details>
-        <details><summary><h3>Measurement method</h3></summary><dl>
+        </dl></div>
+        <div><h3>Method</h3><dl>
+          <div><dt>Load</dt><dd>Chart points are medians of three 20-second trials. The .NET simulator returned 34,480 values/s at the highest offered load. The client used 39.1% of the shared core. It kept one request outstanding and skipped expired slots.</dd></div>
+          <div><dt>Not measured</dt><dd>The simulator’s limit without the client on its core, its sustained operating rate, and its rate on a Raspberry Pi.</dd></div>
           <div><dt>Throughput</dt><dd>Successful reads, scans or whole offline jobs per second. A failed operation is a timeout, invalid reply or unsuccessful job.</dd></div>
-          <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. Higher targets give the client less time before a reply counts as late.</dd></div>
+          <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. A reply is late when it misses its slot, which is 0.1 ms at 10,000 reads/s.</dd></div>
           <div><dt>Resources</dt><dd>CPU percentages refer to one logical core. Each driver shared a core with its child process. Other trials ran concurrently on separate cores. The host exposed no temperature sensor.</dd></div>
-          <div><dt>Host</dt><dd>Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
+          <div><dt>Host</dt><dd>ARM Neoverse-N1 virtual machine with four CPUs and 23.4 GiB RAM. Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
           <div><dt>Reproduction</dt><dd>Follow the <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks">benchmark guide</a>. For the merged build, repeat each four-point load three times on CPU 1. Run three 30-second forecast trials per size at one job/s on CPU 0.</dd></div>
-        </dl></details>
+        </dl></div>
       </div>
-      <p class="legend"><a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">ARM64 results on GitHub</a></p>
-    </div>
-  </section>
+      <p class="item links">
+        <a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Merged build, 15 trials (ZIP)</a>
+        <a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Earlier build, 42 trials (ZIP)</a>
+        <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">Results on GitHub</a>
+        <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a>
+      </p>
+    </details>
+  </div>
+</div>
 
-<div id="pi">
+<div class="view" id="pi">
 <noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
 
 <div id="empty" class="wrap empty" hidden>
-  <h1>The results did not load</h1>
-  <p class="summary">All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
+  <h2>The results did not load</h2>
+  <p>All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
 </div>
 
 <div id="report" hidden>
-  <div class="hero wrap">
-    <div class="intro">
-      <div>
-        <p class="kind">Raspberry Pi prototype · 82 trials</p>
-        <h1>About 20,000 local reads per second on a Raspberry Pi Zero 2 W</h1>
-        <p class="summary">With 4,096 models, the Pi returned 95% of reads within 33 ms at a load of 20,000 reads/s. At 50,000 reads/s, clearing a four-second burst took another 5.69 seconds.</p>
-      </div>
-      <aside class="scope" aria-labelledby="scopeTitle">
-        <h2 id="scopeTitle">Test setup and scope</h2>
-        <dl>
-          <div><dt>Tested</dt><dd>A separate, isolated Python and C model prototype</dd></div>
-          <div><dt>Computer</dt><dd>One Raspberry Pi Zero 2 W</dd></div>
-          <div><dt>Transport</dt><dd>Local Unix sockets, no network</dd></div>
-          <div><dt>One read</dt><dd>A JSON reply with ten values</dd></div>
-          <div><dt>Raw data</dt><dd><a href="./ceiling.csv" download>Download CSV</a></dd></div>
-        </dl>
-      </aside>
-    </div>
-
+  <div class="wrap">
+    <p class="context">Local model prototype · Unix sockets · 4,096 controllers · 10 values per read</p>
     <dl class="stats" id="stats"></dl>
+  </div>
 
+  <section class="block" id="compare">
+    <div class="wrap">
+      <div class="head picker">
+        <h2>Configurations</h2>
+        <button type="button" class="plain" id="pickerToggle" aria-controls="groups" aria-expanded="false">Configurations</button>
+        <div class="actions">
+          <span class="lab num" id="count" aria-live="polite"></span>
+          <button class="plain" type="button" id="selectAll">Select all</button>
+          <button class="plain" type="button" id="resetSelection">Reset</button>
+        </div>
+      </div>
+      <div class="opts" id="groups" role="group" aria-label="Test configurations in the charts"></div>
+      <div class="charts" id="charts"></div>
+    </div>
+  </section>
+
+  <section class="block" id="burst">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2>Read delivery</h2>
+          <p class="sub" id="fateSub"></p>
+        </div>
+        <div class="actions">
+          <button class="plain" id="back" type="button">Back to the main load test</button>
+          <span class="lab" id="queueLab">Queue limit at 50,000 reads/s</span>
+          <div class="steps num" role="group" aria-labelledby="queueLab"><button id="shortQueue" type="button">3 s</button><button id="longQueue" type="button">12 s</button></div>
+        </div>
+      </div>
+      <div class="split">
     <div class="fate">
-      <h2>How much work remained after each burst?</h2>
-      <p class="sub" id="fateSub"></p>
       <div class="legend" id="fateLegend"></div>
       <div class="rowhead"><span>Offered<small>reads/s</small></span><span>Outcome of all scheduled reads<small>number of reads</small></span><span>Answered<small>reads/s</small></span></div>
       <div class="rows">
@@ -197,86 +179,44 @@
         <div class="rules over" aria-hidden="true"><div id="mark"></div></div>
       </div>
       <div class="axis num" aria-hidden="true"><div id="axis"></div></div>
-      <p class="hint">Select a load to see its reads in detail.</p>
-      <details class="more">
-        <summary>How to read these bars</summary>
-        <p>The percentage in each bar is the share answered during the burst. The answered rate counts those replies only.</p>
-        <p id="fateMore"></p>
-      </details>
     </div>
-  </div>
-
-  <section class="block burst" id="burst">
-    <div class="wrap">
-      <h2>One burst in detail</h2>
-      <p class="lede" id="burstCfg"></p>
-      <div class="pick">
-        <div><p class="lab" id="loadLab">Offered load (reads/s)</p><div class="steps loads num" id="loads" role="group" aria-labelledby="loadLab"></div></div>
-        <div><p class="lab" id="queueLab">Queue limit at 50,000 reads/s</p><div class="steps num" role="group" aria-labelledby="queueLab">
-          <button id="shortQueue" type="button">3 s</button><button id="longQueue" type="button">12 s</button>
-        </div></div>
-        <button class="plain" id="back" type="button">Back to the main load test</button>
-      </div>
+    <div class="detail" id="detail">
+      <div class="steps loads num" id="loads" role="group" aria-label="Offered load in reads per second"></div>
       <p class="story" id="story" aria-live="polite"></p>
       <p class="which" id="which"></p>
       <div id="stages"></div>
-      <dl class="facts" id="facts"></dl>
     </div>
-  </section>
-
-  <section class="block" id="compare">
-    <div class="wrap">
-      <h2>Compare the test configurations</h2>
-      <p class="lede">Points show medians. Vertical lines show the range of trials.</p>
-      <div class="compare-actions">
-        <p class="count" id="count" aria-live="polite"></p>
-        <button type="button" id="selectAll">Select all</button>
-        <button type="button" id="resetSelection">Reset</button>
       </div>
-      <div class="groups" id="groups"></div>
-      <div class="charts" id="charts"></div>
+      <dl class="facts num" id="facts"></dl>
     </div>
   </section>
 
-  <section class="block">
-    <div class="wrap">
-      <div class="tools">
+  <div class="wrap">
+    <details class="data">
+      <summary>Tables, method and downloads</summary>
+      <div class="item">
+      <div class="head">
         <div>
-          <h2>Results by load</h2>
-          <p class="lede">Medians for each load. Brackets show the worst trial when it had more unsent or lost reads.</p>
+          <h3>Results by load, 82 trials</h3>
+          <p class="sub">Medians for each load. Brackets show the worst trial when it had more unsent or lost reads. Select a load to show its burst above.</p>
         </div>
         <div class="steps" role="group" aria-label="Rows in the table">
           <button type="button" id="tSel">Selected</button><button type="button" id="tAll">All configurations</button>
         </div>
       </div>
       <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Result table"><table id="table"></table></div>
-    </div>
-  </section>
-
-  <section class="block">
-    <div class="wrap">
-      <h2>Method and definitions</h2>
-      <p class="lede">Short bursts on one small computer. Do not use these results to size a BACnet network or a production system.</p>
-      <div class="method">
-        <details><summary><h3>Method and limits</h3></summary><dl id="limits"></dl></details>
-        <details><summary><h3>Definitions</h3></summary><dl id="defs"></dl></details>
       </div>
-    </div>
-  </section>
+      <div class="item method">
+        <div><h3>Method and limits</h3><p class="sub">Do not use these short bursts to size a BACnet network or a production system.</p><dl id="limits"></dl></div>
+        <div><h3>Definitions</h3><dl id="defs"></dl></div>
+      </div>
+      <p class="item links"><a href="./ceiling.csv" download>All 82 trials, 34 columns (CSV)</a></p>
+    </details>
+  </div>
 </div>
 </div>
 </main>
 
-<footer class="foot">
-  <div class="wrap">
-    <span>ARM64 simulator · 57 trials · Pi prototype · 82 trials, 34 columns</span>
-    <nav aria-label="Footer">
-      <a href="./ceiling.csv" download>Download ceiling.csv</a>
-      <a href="./">Simulator home</a>
-      <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
-    </nav>
-  </div>
-</footer>
 <div id="tip" role="status"></div>
 
 <script>
@@ -286,7 +226,7 @@ const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype wi
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-if (!DATA || !Array.isArray(DATA.rows) || !DATA.rows.length) { $("empty").hidden = false; return; }
+if (!DATA || !Array.isArray(DATA.rows) || !DATA.rows.length) { delete document.documentElement.dataset.view; $("empty").hidden = false; return; }
 $("report").hidden = false;
 
 /* ---------- helpers ---------- */
@@ -407,21 +347,13 @@ function drawHero() {
   const stat = (name, value, unit, note) => h("div", { class: "stat" }, h("dt", null, name),
     h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
   clear("stats",
-    stat("Highest tested load that kept pace", int(kept.rate), "reads/s",
-      `All ${kept.trials.length} trials answered every read, at least 99% during the ${dec(kept.med.seconds)} s burst`),
-    stat("95th percentile latency", int(kept.med.p95), "ms",
-      `At ${int(kept.rate)} reads/s, queue time included`),
-    stat("Reads never sent in overload", pct(over.med.unsent, over.med.offered), null,
-      `${int(over.med.unsent)} of ${int(over.med.offered)} reads, at ${int(over.rate)} reads/s with a ${dec(over.med.grace)} s queue limit`),
-    stat("95th percentile in overload", dec(long.med.p95 / 1000, 2), "s",
-      `At ${int(long.rate)} reads/s with a ${dec(long.med.grace)} s queue limit. All ${int(long.med.offered)} reads were answered`));
+    stat("Peak on-time load", int(kept.rate), "reads/s", `≥99% within ${dec(kept.med.seconds)} s`),
+    stat("p95 latency", int(kept.med.p95), "ms", `At ${int(kept.rate)} reads/s`),
+    stat("Unsent at 50k/s", pct(over.med.unsent, over.med.offered), null, `${dec(over.med.grace)} s queue limit`),
+    stat("p95 at 50k/s", dec(long.med.p95 / 1000, 2), "s", `${dec(long.med.grace)} s queue limit`));
   if (broken.length) $("stats").after(h("p", { class: "sub bad" }, `Check the data: the counts do not add up in ${plural(broken.length, "trial")}.`));
 
-  const best = main.loads.reduce((a, b) => b.med.rps > a.med.rps ? b : a);
-  const highest = configs.flatMap(c => c.loads.map(l => ({ c, l }))).reduce((a, b) => a.l.med.rps >= b.l.med.rps ? a : b);
   $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads.`;
-  $("fateMore").textContent = "Bars show the trial with the median answered rate. The figures above the chart are medians across trials. "
-    + `The highest median here was ${int(best.med.rps)} reads/s, and ${int(highest.l.med.rps)} reads/s across all configurations.`;
 
   const used = fate(main.loads[0].pick).filter((p, i) => main.loads.some(l => fate(l.pick)[i].v > 0));
   const mark = kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
@@ -443,7 +375,7 @@ function drawFate() {
     return h("button", {
       type: "button", class: "row num", "aria-pressed": String(state.cfg === main && state.rate === l.rate),
       "aria-label": `${int(l.rate)} reads per second offered, ${int(r.rps)} answered. ` + parts.map(p => `${p.name}: ${int(p.v)}`).join(". "),
-      onclick: () => follow(main, l.rate, true), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+      onclick: () => follow(main, l.rate, matchMedia("(max-width: 1080px)").matches && "detail"), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
     }, h("b", null, int(l.rate)), bar(parts, scheduledMost, pct(r.completed_window, r.offered)), h("b", null, int(r.rps)));
   }));
 }
@@ -458,7 +390,7 @@ function follow(cfg, rate, scroll) {
   drawBurst();
   if (from) { const again = from.querySelector('[aria-pressed="true"]'); if (again) again.focus({ preventScroll: true }); }
   hideTip();
-  if (scroll) $("burst").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (scroll) $(scroll).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function stage(title, note, parts, whole) {
   return h("div", { class: "stage" }, h("h3", null, title), h("p", null, note), bar(parts, whole),
@@ -467,7 +399,6 @@ function stage(title, note, parts, whole) {
 }
 function drawBurst() {
   const c = state.cfg, l = c.loads.find(x => x.rate === state.rate), r = l.pick, S = dec(r.seconds) + " s";
-  $("burstCfg").textContent = `${c.name}. After the burst, queued reads could still be sent for up to ${dec(r.grace)} s.`;
   $("shortQueue").setAttribute("aria-pressed", String(c === shortQueue && l.rate === 50000));
   $("longQueue").setAttribute("aria-pressed", String(c === longQueue));
   $("back").hidden = c === main || c === longQueue;
@@ -483,9 +414,9 @@ function drawBurst() {
     story += r.missing ? `${int(r.missing)} were sent and never answered.` : r.unsent ? "Every read that was sent was answered." : "";
   }
   $("story").textContent = story.trim();
-  $("which").textContent = l.trials.length > 1
+  $("which").textContent = `${c.name}, ${dec(r.grace)} s queue limit. ` + (l.trials.length > 1
     ? `Trial ${r.trial} of ${l.trials.length}, with the median answered rate of ${int(r.rps)} reads/s.`
-    : `The only trial at this load answered ${int(r.rps)} reads/s.`;
+    : `The only trial at this load answered ${int(r.rps)} reads/s.`);
 
   clear("stages",
     stage(`When the ${S} burst ended`, "Reads shown in gray could still be answered.", [
@@ -506,7 +437,7 @@ function drawBurst() {
 /* ---------- configuration picker ---------- */
 const COLORS = ["#1f5fc4", "#e8742c", "#1ca870", "#701c70", "#c41c54", "#705400", "#548cfc", "#a870a8", "#27313f"];
 const seriesColor = new Map(seriesOrder.map((c, i) => [c, COLORS[i] ?? `hsl(${i * 137.5} 55% 40%)`]));
-const chosen = () => seriesOrder.filter(c => state.selected.has(c)).map(c => ({ c, color: seriesColor.get(c) }));
+const chosen = () => configs.filter(c => state.selected.has(c)).map(c => ({ c, color: seriesColor.get(c) }));
 function selectConfigs(configurations) {
   state.selected = new Set(configurations);
   drawPicker(); drawCharts(); drawTable();
@@ -519,18 +450,24 @@ function toggle(c) {
 }
 function drawPicker() {
   const used = state.selected.size;
-  clear("groups", [...new Set(configs.map(c => c.group))].map(g => h("div", { class: "group" }, h("h3", null, GROUPS[g] || g),
-    h("div", { class: "opts" }, configs.filter(c => c.group === g).map(c => {
-      const on = state.selected.has(c), first = c.loads[0].rate, last = c.loads.at(-1).rate;
-      return h("button", {
-        type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on),
-        "aria-disabled": on && used === 1 && "true",
-        title: on && used === 1 ? "At least one configuration stays on" : null,
-        onclick: () => toggle(c),
-      }, h("span", { class: "sw", style: on ? "background:" + seriesColor.get(c) : "" }),
-      h("span", null, c.name, h("small", null, `${first === last ? int(first) : int(first) + " to " + int(last)} reads/s, ${span(c.rows, "seconds", " s")} bursts`)));
-    })))));
+  clear("groups", configs.map(c => {
+    const on = state.selected.has(c), only = on && used === 1, first = c.loads[0].rate, last = c.loads.at(-1).rate;
+    const show = e => {
+      const b = e.currentTarget.getBoundingClientRect();
+      showTip(b.left, b.top, c.name, [
+        { value: first === last ? int(first) : int(first) + " to " + int(last), label: "reads/s offered" },
+        { value: span(c.rows, "seconds", " s"), label: "bursts" },
+        ...(only ? [{ value: "Stays on", label: "at least one is needed" }] : []),
+      ]);
+    };
+    return h("button", {
+      type: "button", class: "opt", "data-cfg": configs.indexOf(c), "aria-pressed": String(on), "aria-label": `${c.shortName}: ${c.name}`,
+      "aria-disabled": only && "true", onclick: () => toggle(c),
+      onpointerenter: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+    }, h("span", { class: "sw", style: on ? "background:" + seriesColor.get(c) : "" }), c.shortName);
+  }));
   $("count").textContent = `${used} of ${configs.length} selected`;
+  $("pickerToggle").textContent = `Configurations (${used})`;
   $("selectAll").disabled = used === configs.length;
   $("resetSelection").disabled = used === defaults.length && defaults.every(c => state.selected.has(c));
 }
@@ -576,12 +513,14 @@ function plot(host, o) {
     svg.append(s("line", { x1: X(0), y1: Y(0), x2: X(m), y2: Y(m), stroke: "var(--ink-3)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
   }
   // Reveal the plotted data as a unit. Axes and the pointer overlay stay fixed.
-  const marks = s("g", { class: "measurements" });
-  svg.append(marks);
+  const layer = s("g", { class: "measurements" });
+  svg.append(layer);
   const pts = [], labels = [];
   for (const q of o.series) {
     const p = q.pts.filter(d => Number.isFinite(d.y) && Number.isFinite(d.x) && !(o.skipZero && d.y <= 0)).map(d => ({ ...d, q, px: X(d.x), py: Y(d.y) }));
     if (!p.length) continue;
+    const marks = s("g", { "data-color": q.color });
+    layer.append(marks);
     if (!o.dots && p.length > 1) marks.append(s("path", { d: "M" + p.map(d => d.px + " " + d.py).join("L"), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     for (const d of p) {
       if (d.hi > d.lo) marks.append(s("line", { x1: d.px, x2: d.px, y1: Y(d.lo), y2: Y(d.hi), stroke: q.color, "stroke-width": 1.5, opacity: .55 }));
@@ -595,7 +534,7 @@ function plot(host, o) {
     const text = o.value(d.y), half = text.length * 4.3, x = Math.max(L + half, Math.min(d.px, W - half - 2)), y = d.py - 12;
     if (placed.some(b => Math.abs(b.x - x) < b.half + half + 4 && Math.abs(b.y - y) < 17)) continue;
     placed.push({ x, y, half });
-    marks.append(s("text", { class: "val", x, y, "text-anchor": "middle" }, text));
+    layer.append(s("text", { class: "val", "data-color": d.q.color, x, y, "text-anchor": "middle" }, text));
   }
 
   const cross = s("line", { y1: T, y2: H - B, stroke: "var(--ink-3)", visibility: "hidden" }), rings = s("g");
@@ -639,12 +578,37 @@ function info(title, text) {
   return [h("button", { class: "info", type: "button", popovertarget: id, "aria-label": "About " + title }, "i"),
     h("div", { class: "pop", id, popover: "auto" }, text)];
 }
-// A note is a string, or [visible text, popover text].
 function figure(cls, title, note, keys) {
-  const [brief, more] = [note].flat();
   const host = h("div", { class: "plot" });
-  const node = h("figure", { class: cls }, h("figcaption", null, h("div", { class: "cap" }, h("h3", null, title), more ? info(title, more) : null), h("p", null, brief)),
-    h("div", { class: "key" }, keys.map(k => h("span", null, h("i", { style: "background:" + k.color }), k.name))), host);
+  const legend = h("div", { class: "key" });
+  let pinned;
+  function highlight(color) {
+    for (const mark of host.querySelectorAll("[data-color]")) {
+      mark.classList.toggle("dim", !!color && mark.dataset.color !== color);
+    }
+  }
+  for (const k of keys) {
+    const swatch = h("i", { style: k.dashed ? "border-top: 2px dashed " + k.color : "background:" + k.color });
+    if (k.dashed || k.color === "#b3bbc5" || keys.filter(entry => !entry.dashed).length < 2) {
+      legend.append(h("span", null, swatch, k.name));
+      continue;
+    }
+    legend.append(h("button", {
+      type: "button", "aria-pressed": "false", "aria-label": "Highlight " + k.name,
+      onpointerenter: e => { if (e.pointerType === "mouse") highlight(k.color); },
+      onpointerleave: () => highlight(pinned),
+      onclick: e => {
+        pinned = pinned === k.color ? null : k.color;
+        for (const key of legend.querySelectorAll("button")) {
+          key.setAttribute("aria-pressed", String(!!pinned && key === e.currentTarget));
+        }
+        highlight(pinned);
+      },
+    }, swatch, k.name));
+  }
+  const node = h("figure", { class: cls }, h("figcaption", { class: "cap" },
+    h("h3", null, title), info(title, [note].flat().join(" "))),
+    keys.length > 1 ? legend : null, host);
   return { node, host };
 }
 // Only the merged build's four-point live reads share the same setup.
@@ -669,8 +633,8 @@ function drawArmCharts() {
       name, color: COLORS[i], pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
     }));
     const keys = ideal ? [
-      { name: "Delivered at " + int(armLoads.at(-1).rate) + " offered: " + value(armLoads.at(-1).delivered), color: series[0].color },
-      { name: "Delivered rate equals offered load (dashed)", color: "var(--ink-3)" },
+      { name: "Delivered", color: series[0].color },
+      { name: "Offered", color: "var(--ink-3)", dashed: true },
     ] : series;
     const { node, host } = figure(ideal ? "full" : "", title, note, keys);
     charts.append(node);
@@ -685,7 +649,7 @@ function drawArmCharts() {
       }),
     });
   }
-  add("Delivered rate (reads/s)", "The gap below the dashed line is skipped reads.",
+  add("Throughput (reads/s)", "The gap below the dashed line shows skipped reads. Points are medians of three 20-second trials.",
     [["delivered", "Delivered"]], v => dec(v, 2) + " reads/s", short, true);
   add("CPU usage", "Percent of the one core that both processes shared.",
     [["simulator", "Simulator"], ["driver", "Driver"]], percent, percent);
@@ -722,9 +686,8 @@ function drawCharts() {
   };
 
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
-  const rateKeys = R.map(({ c, color, pts }) => ({
-    name: c.shortName + " · peak " + int(Math.max(...pts.map(p => p.y))) + " reads/s", color,
-  }));
+  const peaks = R.map(({ c, pts }) =>
+    c.shortName + " · " + int(Math.max(...pts.map(p => p.y)))).join("\n");
   const cpu = [["cpu", "Model server", ["Percent of one core.", "Each worker can use up to 100%, so several workers together can pass 100%."]],
     ["driver", "Load driver", ["Percent of one core.", "The load driver is the program that sends the reads."]],
     ["host", "Server and driver", ["Percent of all four cores.", "Other programs are not included."]]];
@@ -736,7 +699,7 @@ function drawCharts() {
   const M = [...configs.filter(c => !state.selected.has(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Answered rate during the burst (reads/s)", "Points below the dashed line had reads waiting in the queue.", [...rateKeys, { name: "Answered rate equals offered load (dashed)", color: "var(--ink-3)" }], {
+    add("full", "Throughput (reads/s)", "Replies during the burst. Points show medians and vertical lines show trial ranges.\n\nPeak reads/s\n" + peaks, [...keys, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
       label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
@@ -806,7 +769,7 @@ function drawTable() {
     list.map(c => h("tbody", null,
       h("tr", { class: "cfg" }, h("th", { colspan: COLS.length + 1, scope: "colgroup" }, h("span", null, sw(colors.get(c) || "#b3bbc5"), `${c.full}, ${span(c.rows, "seconds", " s")} bursts, ${span(c.rows, "grace", " s")} queue limit`))),
       c.loads.map(l => h("tr", { class: "d" },
-        h("th", { scope: "row" }, h("button", { type: "button", title: "Show this burst in detail", onclick: () => follow(c, l.rate, true) }, int(l.rate))),
+        h("th", { scope: "row" }, h("button", { type: "button", title: "Show this burst in detail", onclick: () => follow(c, l.rate, "burst") }, int(l.rate))),
         COLS.map(col => h("td", null, col[2](l.med, l.trials))))))));
   fades();
 }
@@ -826,6 +789,7 @@ function drawMethod() {
     ["Queue", "Each worker takes up to 64 reads at once. The rest wait in the driver until there is room."],
     ["Queue limit", "How long the driver may keep sending queued reads after the burst. It then waits up to 2 s for the remaining answers."],
     ["Answered rate", "Answers received during the burst, divided by its length. Later answers do not raise this rate."],
+    ["Burst bars", "Each bar shows the trial with the median answered rate. Its percentage is the share answered during the burst."],
     ["Answered", "All answers, including those that arrive after the burst."],
     ["Never sent", "Scheduled minus sent. These reads were still queued when sending stopped."],
     ["Lost", "Sent minus answered. The server was given the read, but no answer came back."],
@@ -837,6 +801,10 @@ function drawMethod() {
 }
 
 /* ---------- start ---------- */
+$("pickerToggle").addEventListener("click", e => {
+  const button = e.currentTarget;
+  button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+});
 $("selectAll").addEventListener("click", () => selectConfigs(configs));
 $("resetSelection").addEventListener("click", () => selectConfigs(defaults));
 $("shortQueue").addEventListener("click", () => follow(shortQueue, 50000));
@@ -850,10 +818,39 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;                          // a phone's address bar changes only the height
   width = innerWidth;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => { drawCharts(); drawArmCharts(); fades(); });
+  frame = requestAnimationFrame(drawView);
 });
-drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
-drawArmCharts();
+for (const n of document.querySelectorAll(".data")) n.addEventListener("toggle", fades);
+
+/* ---------- views: a hidden view has no width, so its charts are drawn when it opens ---------- */
+const root = document.documentElement;
+let shown = "";
+function drawView() {
+  if (shown === "pi") drawCharts(); else drawArmCharts();
+  fades();
+}
+function route() {
+  const target = $(location.hash.slice(1)), view = target && $("pi").contains(target) ? "pi" : "arm64";
+  if (view === shown) return;
+  hideTip();
+  root.dataset.view = shown = view;
+  for (const a of $("tabs").children) {
+    if (a.hash === "#" + view) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  }
+  drawView();
+  if (target) target.scrollIntoView();
+}
+$("tabs").addEventListener("click", e => {
+  const a = e.target.closest("a");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  if (a.hash !== location.hash) history.pushState(null, "", a.hash);
+  route();
+  scrollTo(0, 0);
+});
+addEventListener("hashchange", route);
+drawHero(); drawFate(); drawBurst(); drawPicker(); drawTable(); drawMethod();
+route();
 })();
 </script>
 <script src="./benchmark_motion.js"></script>
