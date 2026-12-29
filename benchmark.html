@@ -6,16 +6,15 @@
 <meta name="color-scheme" content="light">
 <title>Benchmark | Eufelia BACnet Simulator</title>
 <link rel="canonical" href="https://surajmandalcell.github.io/eufelia_bacnet_simulator/benchmark.html">
-<meta name="description" content="Charts and raw data from 57 BACnet/IP simulator trials on ARM64 and 82 local model prototype trials on a Raspberry Pi Zero 2 W.">
+<meta name="description" content="Charts and raw data from local model prototype trials on a Raspberry Pi Zero 2 W.">
 <link rel="icon" href="./eufelia.svg">
 <link rel="stylesheet" href="./benchmark.css">
-<script>document.documentElement.dataset.view = /^#(pi|compare|burst)$/.test(location.hash) ? "pi" : "arm64";</script>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./"><img src="./eufelia.svg" width="24" height="24" alt="">Eufelia BACnet Simulator</a>
-    <nav class="tabs" id="tabs" aria-label="Benchmark"><a href="#arm64">ARM64 simulator</a><a href="#pi">Pi Zero 2 W</a></nav>
+    <nav class="tabs" id="tabs" aria-label="Benchmark"><a href="./benchmark.html" id="piTab" aria-current="page">Pi Zero 2 W</a><a href="./benchmark.html?platform=windows" id="windowsTab" hidden>Windows + Docker</a></nav>
     <a class="repo" href="https://github.com/surajmandalcell/eufelia_bacnet_simulator" rel="noreferrer">GitHub</a>
   </div>
 </header>
@@ -25,118 +24,17 @@
   <h1>Benchmark</h1>
 </div>
 
-<div class="view" id="arm64">
-  <div class="wrap">
-    <p class="context">BACnet/IP loopback · 250 controllers · 4 values per read · 10,000 reads/s offered</p>
-    <dl class="stats num">
-      <div class="stat"><dt>Throughput</dt><dd class="value">8,620<small>reads/s</small></dd><dd class="note">14% skipped by client</dd></div>
-      <div class="stat"><dt>Simulator CPU</dt><dd class="value">60.9%</dd><dd class="note">One shared core</dd></div>
-      <div class="stat"><dt>Peak memory</dt><dd class="value">65.0<small>MiB</small></dd><dd class="note">Simulator RSS</dd></div>
-      <div class="stat"><dt>p99 latency</dt><dd class="value">0.163<small>ms</small></dd><dd class="note">Round trip</dd></div>
-    </dl>
-  </div>
-
-  <section class="block" id="armChartsSection" hidden>
-    <div class="wrap">
-      <div class="charts" id="armCharts"></div>
-    </div>
-  </section>
-
-  <section class="block">
-    <div class="wrap fate">
-      <h2>Read delivery</h2>
-      <p class="sub">Late replies count as delivered.</p>
-      <div class="legend"><span><i class="sw" style="background:var(--in)"></i>Delivered</span><span><i class="sw" style="background:var(--never)"></i>Skipped before sending</span></div>
-      <div class="rowhead"><span>Target<small>reads/s</small></span><span>Scheduled reads per second</span><span>Delivered<small>reads/s</small></span></div>
-      <div class="row"><b>2,500</b><div class="bar" aria-hidden="true" style="width:25%"><span class="seg" style="background:var(--in);flex-grow:2400.13"></span><span class="seg" style="background:var(--never);flex-grow:99.87"></span></div><b>2,400</b></div>
-      <div class="row"><b>5,000</b><div class="bar" aria-hidden="true" style="width:50%"><span class="seg" style="background:var(--in);flex-grow:4731.32"></span><span class="seg" style="background:var(--never);flex-grow:268.68"></span></div><b>4,731</b></div>
-      <div class="row"><b>10,000</b><div class="bar" aria-hidden="true" style="width:100%"><span class="seg" style="background:var(--in);flex-grow:8620.08"></span><span class="seg" style="background:var(--never);flex-grow:1379.92"></span></div><b>8,620</b></div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <details class="data">
-      <summary>Tables, method and downloads</summary>
-      <div class="item">
-      <h3>Merged build, 15 trials</h3>
-      <p class="sub">Medians of three trials per row. Failed counts all three. All 949,184 attempted reads succeeded, 426,713 replies were late, and the client skipped 100,816 slots.</p>
-      <div class="scroll" role="region" aria-label="Merged build results" tabindex="0">
-<table aria-label="Merged build results" id="armResults">
-<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
-<tbody>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>2,500</td><td>2,400.13</td><td>49.7</td><td>14.2</td><td>65.0</td><td>0.642</td><td>779</td><td>1,996</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>5,000</td><td>4,731.32</td><td>63.8</td><td>25.5</td><td>65.1</td><td>0.181</td><td>10,089</td><td>5,371</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>20</td><td>10,000</td><td>8,620.08</td><td>60.9</td><td>39.1</td><td>65.0</td><td>0.163</td><td>134,793</td><td>27,593</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>21.6</td><td>0.1</td><td>42.5</td><td>229.917</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>30</td><td>1</td><td>1.00</td><td>28.0</td><td>0.1</td><td>43.6</td><td>300.800</td><td>0</td><td>0</td><td>0</td></tr>
-</tbody>
-</table>
-</div>
-      </div>
-      <div class="item">
-      <h3>Earlier build, 42 one-minute trials</h3>
-      <p class="sub">Medians of three trials per row. These runs came before corrections to history aggregation, timestamp rounding and seed compilation, so use the merged build for forecast results. All 749,602 attempted live reads succeeded, 6,066 replies were late, and the client skipped 6,398 slots.</p>
-      <div class="scroll" role="region" aria-label="One-minute results" tabindex="0">
-<table aria-label="One-minute results">
-<thead><tr><th scope="col">Workload</th><th scope="col">Size</th><th scope="col">Points<small>per read</small></th><th scope="col">Time<small>seconds</small></th><th scope="col">Target/s</th><th scope="col">Delivered/s</th><th scope="col">CPU<small>simulator %</small></th><th scope="col">CPU<small>driver %</small></th><th scope="col">Peak RSS<small>MiB</small></th><th scope="col">p99<small>ms</small></th><th scope="col">Late</th><th scope="col">Skipped</th><th scope="col">Failed</th></tr></thead>
-<tbody>
-<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.0</td><td>1.1</td><td>52.7</td><td>0.708</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>small</td><td>1</td><td>60</td><td>1,000</td><td>992.66</td><td>19.4</td><td>6.8</td><td>54.3</td><td>0.490</td><td>458</td><td>440</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>small</td><td>4</td><td>60</td><td>1,000</td><td>991.69</td><td>19.7</td><td>7.8</td><td>54.6</td><td>0.547</td><td>492</td><td>498</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>100</td><td>100.00</td><td>4.2</td><td>1.0</td><td>67.1</td><td>1.799</td><td>3</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>1</td><td>60</td><td>1,000</td><td>989.66</td><td>19.1</td><td>7.0</td><td>68.6</td><td>0.520</td><td>550</td><td>620</td><td>0</td></tr>
-<tr class="d"><th scope="row">live</th><td>large</td><td>4</td><td>60</td><td>1,000</td><td>989.86</td><td>20.4</td><td>7.4</td><td>69.0</td><td>0.629</td><td>536</td><td>608</td><td>0</td></tr>
-<tr class="d"><th scope="row">engine</th><td>small</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>0.5</td><td>0.1</td><td>44.1</td><td>0.804</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">engine</th><td>large</td><td>–</td><td>60</td><td>10</td><td>10.00</td><td>2.5</td><td>0.2</td><td>50.6</td><td>7.780</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">replay</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>8.5</td><td>0.1</td><td>32.5</td><td>280.998</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">replay</th><td>large</td><td>–</td><td>60</td><td>1</td><td>0.11</td><td>5.4</td><td>0.2</td><td>39.1</td><td>8,793.363</td><td>7</td><td>53</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>20.3</td><td>0.1</td><td>40.8</td><td>217.076</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">forecast</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>25.5</td><td>0.1</td><td>42.2</td><td>269.208</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">scenario</th><td>small</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>21.3</td><td>0.1</td><td>39.3</td><td>232.984</td><td>0</td><td>0</td><td>0</td></tr>
-<tr class="d"><th scope="row">scenario</th><td>large</td><td>–</td><td>60</td><td>1</td><td>1.00</td><td>36.4</td><td>0.1</td><td>40.5</td><td>411.020</td><td>0</td><td>0</td><td>0</td></tr>
-</tbody>
-</table>
-</div>
-      </div>
-      <div class="item method">
-        <div><h3>Workloads</h3><dl>
-          <div><dt>Live reads</dt><dd>The small lab ran 10 controllers and the large campus ran 250. Each read returned one or four values from one routed station while the full site ran.</dd></div>
-          <div><dt>Engine</dt><dd>Each scan covered 186 or 3,075 points. Latency in the table also includes communication with the driver. Scans alone had a median p99 of 0.180 ms for the small lab and 6.781 ms for the large campus.</dd></div>
-          <div><dt>Replay</dt><dd>At maximum clock speed, 100 recorded days take about 8.64 seconds to play. Each large trial completed seven jobs while the CPU spent much of its time waiting for the clock.</dd></div>
-          <div><dt>Forecast</dt><dd>Each job fits one synthetic series of 35 or 100 days. This measures processing cost. Forecast accuracy requires independent building data.</dd></div>
-          <div><dt>Scenario</dt><dd>Each job compares one day of normal and alternate weather across 10 or 48 zones.</dd></div>
-        </dl></div>
-        <div><h3>Method</h3><dl>
-          <div><dt>Load</dt><dd>Chart points are medians of three 20-second trials. The .NET simulator returned 34,480 values/s at the highest offered load. The client used 39.1% of the shared core. It kept one request outstanding and skipped expired slots.</dd></div>
-          <div><dt>Not measured</dt><dd>The simulator’s limit without the client on its core, its sustained operating rate, and its rate on a Raspberry Pi.</dd></div>
-          <div><dt>Throughput</dt><dd>Successful reads, scans or whole offline jobs per second. A failed operation is a timeout, invalid reply or unsuccessful job.</dd></div>
-          <div><dt>Latency</dt><dd>p99 is the median of three 99th-percentile latencies. A reply is late when it misses its slot, which is 0.1 ms at 10,000 reads/s.</dd></div>
-          <div><dt>Resources</dt><dd>CPU percentages refer to one logical core. Each driver shared a core with its child process. Other trials ran concurrently on separate cores. The host exposed no temperature sensor.</dd></div>
-          <div><dt>Host</dt><dd>ARM Neoverse-N1 virtual machine with four CPUs and 23.4 GiB RAM. Ubuntu 24.04.3 on KVM, .NET SDK 10.0.405, runtime 10.0.16 and Python 3.12.3</dd></div>
-          <div><dt>Reproduction</dt><dd>Follow the <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks">benchmark guide</a>. For the merged build, repeat each four-point load three times on CPU 1. Run three 30-second forecast trials per size at one job/s on CPU 0.</dd></div>
-        </dl></div>
-      </div>
-      <p class="item links">
-        <a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/recheck.zip">Merged build, 15 trials (ZIP)</a>
-        <a href="https://raw.githubusercontent.com/surajmandalcell/eufelia_bacnet_simulator/b288fc684e93e730d8900ade4fdb7be0d59d144a/benchmarks/results/matrix.zip">Earlier build, 42 trials (ZIP)</a>
-        <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/tree/main/benchmarks/results">Results on GitHub</a>
-        <a href="https://github.com/surajmandalcell/eufelia_bacnet_simulator/commit/f20c2eb2df37c533f5ac3018efbd9750bcf4bea9">Source revision</a>
-      </p>
-    </details>
-  </div>
-</div>
-
 <div class="view" id="pi">
-<noscript><p class="wrap empty">The charts on this page need JavaScript. All 82 Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All Pi prototype trials are in <a href="./ceiling.csv" download>ceiling.csv</a>.</p></noscript>
 
 <div id="empty" class="wrap empty" hidden>
   <h2>The results did not load</h2>
-  <p>All 82 trials are available in <a href="./ceiling.csv" download>ceiling.csv</a>.</p>
+  <p>All trials are available as a <a href="./ceiling.csv" data-csv download>CSV file</a>.</p>
 </div>
 
 <div id="report" hidden>
   <div class="wrap">
-    <p class="context">Local model prototype · Unix sockets · 4,096 controllers · 10 values per read</p>
+    <p class="context" id="context">Local model prototype · Unix sockets · 4,096 controllers · 10 values per read</p>
     <dl class="stats" id="stats"></dl>
   </div>
 
@@ -191,13 +89,16 @@
     </div>
   </section>
 
-  <div class="wrap">
-    <details class="data">
-      <summary>Tables, method and downloads</summary>
+  <section class="block data" id="data">
+    <div class="wrap">
+      <div class="head">
+        <h2>Tables, method and downloads</h2>
+        <a class="plain num" id="download" href="./ceiling.csv" data-csv download>Download CSV</a>
+      </div>
       <div class="item">
       <div class="head">
         <div>
-          <h3>Results by load, 82 trials</h3>
+          <h3 id="tableTitle">Results by load</h3>
           <p class="sub">Medians for each load. Brackets show the worst trial when it had more unsent or lost reads. Select a load to show its burst above.</p>
         </div>
         <div class="steps" role="group" aria-label="Rows in the table">
@@ -206,13 +107,10 @@
       </div>
       <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Result table"><table id="table"></table></div>
       </div>
-      <div class="item method">
-        <div><h3>Method and limits</h3><p class="sub">Do not use these short bursts to size a BACnet network or a production system.</p><dl id="limits"></dl></div>
-        <div><h3>Definitions</h3><dl id="defs"></dl></div>
-      </div>
-      <p class="item links"><a href="./ceiling.csv" download>All 82 trials, 34 columns (CSV)</a></p>
-    </details>
-  </div>
+      <div class="item method"><h3>Method and limits</h3><dl id="limits"></dl></div>
+      <div class="item method"><h3>Definitions</h3><dl id="defs"></dl></div>
+    </div>
+  </section>
 </div>
 </div>
 </main>
@@ -226,7 +124,18 @@ const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype wi
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
-if (!DATA || !Array.isArray(DATA.rows) || !DATA.rows.length) { delete document.documentElement.dataset.view; $("empty").hidden = false; return; }
+
+/* ---------- platform: one page, one dataset per load ---------- */
+const hasWindows = typeof WINDOWS_DATA !== "undefined" && Array.isArray(WINDOWS_DATA?.rows) && WINDOWS_DATA.rows.length > 0;
+const isWindows = hasWindows && new URLSearchParams(location.search).get("platform") === "windows";
+const data = isWindows ? WINDOWS_DATA : DATA;
+$("windowsTab").hidden = !hasWindows;
+if (isWindows) {
+  $("piTab").removeAttribute("aria-current");
+  $("windowsTab").setAttribute("aria-current", "page");
+  for (const a of document.querySelectorAll("a[data-csv]")) a.href = "./windows.csv";
+}
+if (!data || !Array.isArray(data.rows) || !data.rows.length) { $("empty").hidden = false; return; }
 $("report").hidden = false;
 
 /* ---------- helpers ---------- */
@@ -269,8 +178,9 @@ function span(rows, k, unit) {
 }
 
 /* ---------- data: trials -> loads -> configurations ---------- */
-const rows = DATA.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "group" ? String(v) : Number(v)])));
-for(const row of rows) row.host=(row.cpu+row.driver)/4;
+const rows = data.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "group" ? String(v) : Number(v)])));
+// The Windows rows already hold the combined share, so only the Pi value is worked out here.
+if (!isWindows) for (const row of rows) row.host = (row.cpu + row.driver) / 4;
 const fields = Object.keys(rows[0]).filter(k => k !== "group");
 /* Group names in the CSV -> names on the page */
 const GROUPS = { load: "Fast updates", Refresh: "Slower updates", "15 s hold": "15 s burst", Size: "Controller count", "Long queue": "12 s queue limit", "One worker": "Single worker" };
@@ -338,29 +248,36 @@ const seriesOrder = [...new Set([...defaults, ...configs])];
 const state = { cfg: main, rate: main.loads.at(-1).rate, selected: new Set(defaults), all: false };
 function drawHero() {
   /* Kept pace: every trial answered at least 99% of its reads during the burst and all of them by the end. */
-  let kept = main.loads[0];
+  let kept = null;
   for (const l of main.loads) {
     if (!l.trials.every(r => r.completed_window >= .99 * r.offered && !r.unsent && !r.missing)) break;
     kept = l;
   }
-  const over = main.loads.at(-1), long = longQueue.loads.at(-1);
+  const at50k = c => c.loads.find(l => l.rate === 50000) || c.loads.at(-1);
+  const base = kept || main.loads[0], over = at50k(main), long = at50k(longQueue);
+  const time = v => v > 20000 ? ["Over 20", "s"] : v >= 1000 ? [dec(v / 1000, 2), "s"] : v > 0 ? [int(v), "ms"] : ["N/A", null];
   const stat = (name, value, unit, note) => h("div", { class: "stat" }, h("dt", null, name),
     h("dd", { class: "value num" }, value, unit && h("small", null, unit)), h("dd", { class: "note" }, note));
   clear("stats",
-    stat("Peak on-time load", int(kept.rate), "reads/s", `≥99% within ${dec(kept.med.seconds)} s`),
-    stat("p95 latency", int(kept.med.p95), "ms", `At ${int(kept.rate)} reads/s`),
-    stat("Unsent at 50k/s", pct(over.med.unsent, over.med.offered), null, `${dec(over.med.grace)} s queue limit`),
-    stat("p95 at 50k/s", dec(long.med.p95 / 1000, 2), "s", `${dec(long.med.grace)} s queue limit`));
+    stat("Peak on-time load", kept ? int(kept.rate) : "Under " + int(base.rate), "reads/s", `≥99% within ${dec(base.med.seconds)} s`),
+    stat("p95 latency", ...time(base.med.p95), `At ${int(base.rate)} reads/s`),
+    stat("Combined CPU", dec(base.med.host) + "%", null, `Server and driver at ${int(base.rate)} reads/s`),
+    stat("Server memory", dec(Math.max(...main.loads.map(l => l.med.ram))), "MiB", `Peak, ${int(main.n)} controllers`),
+    stat(`Unsent at ${short(over.rate)}/s`, pct(over.med.unsent, over.med.offered), null, `${dec(over.med.grace)} s queue limit`),
+    stat(`p95 at ${short(long.rate)}/s`, ...time(long.med.p95), `${dec(long.med.grace)} s queue limit`));
   if (broken.length) $("stats").after(h("p", { class: "sub bad" }, `Check the data: the counts do not add up in ${plural(broken.length, "trial")}.`));
 
-  $("fateSub").textContent = `${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads.`;
+  if (isWindows) {
+    $("context").textContent = `Docker on Windows · 60% CPU limit · ${int(main.n)} simulated controllers · 10 values per read`;
+  }
+  $("fateSub").textContent =`${main.name}. Each load ran for ${span(main.rows, "seconds", " s")}, then had up to ${span(main.rows, "grace", " s")} to send queued reads.`;
 
   const used = fate(main.loads[0].pick).filter((p, i) => main.loads.some(l => fate(l.pick)[i].v > 0));
-  const mark = kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
+  const mark = kept && kept.rate * kept.med.seconds, ticks = niceTicks(scheduledMost, 4), left = v => `left:${100 * v / scheduledMost}%`;
   clear("fateLegend", used.map(p => h("span", null, sw(p.color), p.name)),
-    h("span", null, h("i", { class: "dash" }), `${int(mark)} reads, equal to ${int(kept.rate)} reads/s for ${dec(kept.med.seconds)} s`));
+    kept ? h("span", null, h("i", { class: "dash" }), `${int(mark)} reads, equal to ${int(kept.rate)} reads/s for ${dec(kept.med.seconds)} s`) : []);
   clear("rules", ticks.map(t => h("i", { style: left(t) })));
-  clear("mark", h("i", { style: left(mark) }));
+  clear("mark", kept ? h("i", { style: left(mark) }) : []);
   clear("axis", ticks.map(t => h("span", { style: left(t) }, short(t))));
 }
 const scheduledMost = Math.max(...main.loads.map(l => l.pick.offered));
@@ -611,56 +528,6 @@ function figure(cls, title, note, keys) {
     keys.length > 1 ? legend : null, host);
   return { node, host };
 }
-// Only the merged build's four-point live reads share the same setup.
-const armLoads = Array.from($("armResults").tBodies[0].rows, row =>
-  Array.from(row.cells, cell => cell.textContent.trim()))
-  .filter(([workload, size, points, seconds]) =>
-    workload === "live" && size === "large" && points === "4" && seconds === "20")
-  .map(cells => {
-    const [rate, delivered, simulator, driver, memory, p99, late, skipped] =
-      cells.slice(4).map(value => Number(value.replaceAll(",", "")));
-    return { rate, delivered, simulator, driver, memory, p99, late, skipped };
-  }).sort((a, b) => a.rate - b.rate);
-
-function drawArmCharts() {
-  if (!armLoads.length) return;
-  $("armChartsSection").hidden = false;
-  const charts = clear("armCharts");
-  const x = linear(armLoads.at(-1).rate, short, 4);
-  const percent = v => dec(v) + "%";
-  function add(title, note, fields, value, ticks, ideal = false) {
-    const series = fields.map(([field, name], i) => ({
-      name, color: COLORS[i], pts: armLoads.map(load => ({ x: load.rate, y: load[field] })),
-    }));
-    const keys = ideal ? [
-      { name: "Delivered", color: series[0].color },
-      { name: "Offered", color: "var(--ink-3)", dashed: true },
-    ] : series;
-    const { node, host } = figure(ideal ? "full" : "", title, note, keys);
-    charts.append(node);
-    const max = Math.max(...series.flatMap(q => q.pts.map(p => p.y)));
-    plot(host, {
-      label: title + " against reads offered per second", series, mode: "x", ideal,
-      x, xTitle: "Offered load (reads/s)", y: ideal ? x : linear(max, ticks), value,
-      height: ideal ? 380 : 310,
-      tip: hit => ({
-        title: int(hit[0].x) + " reads/s offered",
-        lines: hit.map(d => ({ color: d.q.color, value: value(d.y), label: d.q.name })),
-      }),
-    });
-  }
-  add("Throughput (reads/s)", "The gap below the dashed line shows skipped reads. Points are medians of three 20-second trials.",
-    [["delivered", "Delivered"]], v => dec(v, 2) + " reads/s", short, true);
-  add("CPU usage", "Percent of the one core that both processes shared.",
-    [["simulator", "Simulator"], ["driver", "Driver"]], percent, percent);
-  add("Peak simulator memory (MiB)", "65.0 to 65.1 MiB across the three loads.",
-    [["memory", "Peak RSS"]], v => v.toFixed(1) + " MiB", dec);
-  add("99th percentile latency (ms)", "99% of successful reads took this long or less.",
-    [["p99", "p99"]], v => v.toFixed(3) + " ms", dec);
-  add("Late replies and skipped reads", ["Counts per 20-second trial.", "Late replies still count as delivered. The driver never sent skipped reads."],
-    [["late", "Late replies"], ["skipped", "Skipped reads"]], int, short);
-}
-
 function drawCharts() {
   hideTip();
   const picked = chosen(), keys = picked.map(p => ({ name: p.c.shortName, color: p.color }));
@@ -688,10 +555,11 @@ function drawCharts() {
   const R = make("rate", "rps"), P = make("rate", "p95"), D = make("rate", "drain");
   const peaks = R.map(({ c, pts }) =>
     c.shortName + " · " + int(Math.max(...pts.map(p => p.y)))).join("\n");
-  const cpu = [["cpu", "Model server", ["Percent of one core.", "Each worker can use up to 100%, so several workers together can pass 100%."]],
-    ["driver", "Load driver", ["Percent of one core.", "The load driver is the program that sends the reads."]],
-    ["host", "Server and driver", ["Percent of all four cores.", "Other programs are not included."]]];
-  const cpuTop = Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
+  const combined = isWindows ? "of total CPU capacity" : "of all four cores";
+  const cpu = [["cpu", "Model server", isWindows ? ["Server share of total CPU capacity."] : ["Percent of one core.", "Each worker can use up to 100%, so several workers together can pass 100%."]],
+    ["driver", "Load driver", [isWindows ? "Driver share of total CPU capacity." : "Percent of one core.", "The load driver is the program that sends the reads."]],
+    ["host", "Server and driver", [`Percent ${combined}.`, "Other programs are not included."]]];
+  const cpuTop = isWindows ? 100 : Math.max(300, top(make("rps", "cpu")), top(make("rps", "driver")));
   const p95 = P.flatMap(q => q.pts.flatMap(p => [p.lo, p.hi, p.y])).filter(v => v > 0);
 
   const ramOf = c => c.loads.reduce((a, b) => b.med.ram > a.med.ram ? b : a);
@@ -717,16 +585,16 @@ function drawCharts() {
         label: name + " CPU against reads answered per second", series: q, height: 290,
         x: linear(farX(q), short, 4), y: linear(k === "host" ? 100 : cpuTop, v => dec(v) + "%", k === "host" ? 5 : 4), value: v => dec(v) + "%", xTitle: "Answered rate (reads/s)",
         tip: ([d]) => ({ title: d.q.c.full, lines: [
-          { color: d.q.color, value: dec(d.y) + "%", label: k === "host" ? "of all four cores" : "of one core" },
+          { color: d.q.color, value: dec(d.y) + "%", label: k === "host" || isWindows ? combined : "of one core" },
           { value: int(d.x), label: "reads/s answered" }, { value: int(d.l.rate), label: "reads/s offered" },
-          ...(k === "host" ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
+          ...(k === "host" && !isWindows ? [{ value: dec(hi(d.l.trials, "temp")) + " °C", label: "hottest reading" }] : [])] }) });
     }),
     add("full", "Server memory by number of controllers (MiB)", ["Peak memory of all server workers added together.", "Memory shared between workers can be counted more than once."], picked.length === configs.length ? keys : [...keys, { name: "Other configurations", color: "#b3bbc5" }], {
       label: "Server memory against number of controllers", series: M, dots: true, height: 320,
       x: sizes(configs.map(c => c.n)), y: linear(top(M), dec), value: v => dec(v) + " MiB", xTitle: "Simulated controllers (log scale)",
       tip: ([d]) => ({ title: d.q.c.full, lines: [
         { color: d.q.color, value: dec(d.y) + " MiB", label: "summed peak memory, highest load median" },
-        { value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }] }) }));
+        ...(isWindows ? [] : [{ value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }])] }) }));
   $("charts").querySelectorAll("figure").forEach((n, i) => plot(jobs[i][0].host, jobs[i][1]));
 }
 
@@ -745,13 +613,13 @@ const COLS = [
   ["Over 1 s", "reads", m => int(m.late1000)],
   ["Longest queue", "reads", m => int(m.peak_queue)],
   ["Queue time", "after burst", m => sec(m.drain)],
-  ["Server CPU", "of one core", m => dec(m.cpu) + "%"],
-  ["Driver CPU", "of one core", m => dec(m.driver) + "%"],
-  ["Combined CPU", "of four cores", m => dec(m.host) + "%"],
+  ["Server CPU", isWindows ? "of total capacity" : "of one core", m => dec(m.cpu) + "%"],
+  ["Driver CPU", isWindows ? "of total capacity" : "of one core", m => dec(m.driver) + "%"],
+  ["Combined CPU", isWindows ? "of total capacity" : "of four cores", m => dec(m.host) + "%"],
   ["Memory", "server, MiB", m => dec(m.ram)],
   ["Controller updates", "", m => int(m.updates)],
   ["Late update steps", "", m => int(m.overdue)],
-  ["Hottest", "any trial", (m, t) => dec(hi(t, "temp")) + " °C"],
+  ...(isWindows ? [] : [["Hottest", "any trial", (m, t) => dec(hi(t, "temp")) + " °C"]]),
   ["Trials", "", (m, t) => String(t.length)],
 ];
 function worst(m, trials, k) {
@@ -761,6 +629,8 @@ function worst(m, trials, k) {
 function drawTable() {
   const colors = new Map(chosen().map(p => [p.c, p.color]));
   const list = state.all ? configs : [...colors.keys()];
+  const shown = list.reduce((sum, config) => sum + config.rows.length, 0);
+  $("tableTitle").textContent = `Results by load, ${plural(shown, "trial")}`;
   $("tSel").setAttribute("aria-pressed", String(!state.all));
   $("tAll").setAttribute("aria-pressed", String(state.all));
   clear("table",
@@ -783,7 +653,8 @@ function fades() {
 /* ---------- method ---------- */
 function drawMethod() {
   const list = (id, pairs) => clear(id, pairs.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b))));
-  list("limits", DATA.limits);
+  $("download").textContent = `Download CSV (${plural(rows.length, "trial")})`;
+  list("limits", data.limits || []);
   list("defs", [
     ["Offered load", "Reads scheduled per second, whether or not the server keeps pace."],
     ["Queue", "Each worker takes up to 64 reads at once. The rest wait in the driver until there is room."],
@@ -818,39 +689,12 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;                          // a phone's address bar changes only the height
   width = innerWidth;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(drawView);
+  frame = requestAnimationFrame(() => { drawCharts(); fades(); });
 });
-for (const n of document.querySelectorAll(".data")) n.addEventListener("toggle", fades);
-
-/* ---------- views: a hidden view has no width, so its charts are drawn when it opens ---------- */
-const root = document.documentElement;
-let shown = "";
-function drawView() {
-  if (shown === "pi") drawCharts(); else drawArmCharts();
-  fades();
-}
-function route() {
-  const target = $(location.hash.slice(1)), view = target && $("pi").contains(target) ? "pi" : "arm64";
-  if (view === shown) return;
-  hideTip();
-  root.dataset.view = shown = view;
-  for (const a of $("tabs").children) {
-    if (a.hash === "#" + view) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-  }
-  drawView();
-  if (target) target.scrollIntoView();
-}
-$("tabs").addEventListener("click", e => {
-  const a = e.target.closest("a");
-  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  if (a.hash !== location.hash) history.pushState(null, "", a.hash);
-  route();
-  scrollTo(0, 0);
-});
-addEventListener("hashchange", route);
-drawHero(); drawFate(); drawBurst(); drawPicker(); drawTable(); drawMethod();
-route();
+drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
+// The report was hidden while the page loaded, so go to a linked section now that it has its full height.
+const linked = $(location.hash.slice(1));
+if (linked) linked.scrollIntoView();
 })();
 </script>
 <script src="./benchmark_motion.js"></script>
