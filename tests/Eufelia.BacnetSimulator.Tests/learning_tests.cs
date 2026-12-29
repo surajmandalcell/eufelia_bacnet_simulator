@@ -172,11 +172,60 @@ public sealed class LearningTests : IDisposable
                 var baseline = comparison.GetProperty("baseline");
                 Assert.Equal(baseline.GetProperty("samples").GetInt32(),
                     comparison.GetProperty("matchedModel").GetProperty("samples").GetInt32());
-                Assert.True(baseline.GetProperty("meanAbsolutePeakHours").GetDouble() >= 0);
+                if (baseline.GetProperty("windows").GetInt32() == 0)
+                    Assert.False(baseline.TryGetProperty("meanAbsolutePeakHours", out _));
+                else
+                    Assert.True(baseline.GetProperty("meanAbsolutePeakHours").GetDouble() >= 0);
             }
         }
         Assert.Contains(shifted.GetProperty("forecasts")[0].GetProperty("test").GetProperty("comparisons")
             .EnumerateArray(), c => c.GetProperty("baselineWinsMae").GetBoolean());
+    }
+
+    [Fact]
+    public void Sparse_forecast_separates_point_pairs_from_unique_peak_windows()
+    {
+        var path = PathFor("sparse.csv");
+        using (var writer = File.CreateText(path))
+        {
+            writer.WriteLine("timestamp,Ramp,Steady");
+            // Train on two identical weeks. Only Sunday has validation data.
+            for (int i = 0; i < 28 * 24; i++)
+            {
+                int h = i % 24;
+                int? value = (i / 24) switch
+                {
+                    < 14 or 20 => 2 + h,
+                    21 when h == 0 => 5, // one pair, absolute error 3
+                    23 => 25 - h,        // reversed ramp, peaks 23 hours apart
+                    25 when h < 2 => 2,  // tied observations, absolute errors 0 and 1
+                    _ => null
+                };
+                writer.WriteLine($"{Start.AddHours(i):O},{value},{(value.HasValue ? 2 : (int?)null)}");
+            }
+        }
+        JsonElement Scores(string name) => Forecast(path, name).GetProperty("forecasts");
+        var forecasts = Scores("ordered.json");
+        var rows = File.ReadAllLines(path);
+        File.WriteAllLines(path, rows.Take(1).Concat(rows.Skip(1).Reverse()));
+        Assert.Equal(forecasts.GetRawText(), Scores("reversed.json").GetRawText());
+        var test = forecasts[0].GetProperty("test");
+        var model = test.GetProperty("model");
+        Assert.Equal(27, model.GetProperty("samples").GetInt32());
+        Assert.Equal(292d / 27, model.GetProperty("mae").GetDouble(), 10);
+        Assert.Equal(Math.Sqrt(4610d / 27), model.GetProperty("rmse").GetDouble(), 10);
+        Assert.Equal(1, model.GetProperty("windows").GetInt32());
+        Assert.Equal(23, model.GetProperty("meanAbsolutePeakHours").GetDouble());
+        var persistence = test.GetProperty("comparisons")[0].GetProperty("baseline");
+        Assert.Equal(0, persistence.GetProperty("windows").GetInt32());
+        Assert.False(persistence.TryGetProperty("meanAbsolutePeakHours", out _));
+        var missing = test.GetProperty("comparisons")[2];
+        Assert.Equal(0, missing.GetProperty("baseline").GetProperty("samples").GetInt32());
+        Assert.False(missing.GetProperty("matchedModel").TryGetProperty("mae", out _));
+        Assert.False(missing.TryGetProperty("baselineWinsMae", out _));
+        var steady = forecasts[1].GetProperty("test");
+        Assert.Equal(0, steady.GetProperty("model").GetProperty("windows").GetInt32());
+        Assert.False(steady.GetProperty("comparisons")[0].GetProperty("baselineWinsMae").GetBoolean());
     }
 
     [Fact]

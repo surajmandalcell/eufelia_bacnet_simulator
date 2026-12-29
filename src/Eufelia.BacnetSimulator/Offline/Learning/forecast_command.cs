@@ -24,7 +24,13 @@ internal static class ForecastCommand
                 Errors.Add(Math.Abs(error));
                 _squared += error * error;
             }
-            _timing += Math.Abs(window.MaxBy(r => r.Actual).Hour - window.MaxBy(r => r.Estimate).Hour);
+            // Timing needs a unique maximum on each side of the same paired hours.
+            if (window.Count < 2) return;
+            var actual = window.MaxBy(r => r.Actual);
+            var estimate = window.MaxBy(r => r.Estimate);
+            if (window.Count(r => r.Actual == actual.Actual) != 1 ||
+                window.Count(r => r.Estimate == estimate.Estimate) != 1) return;
+            _timing += Math.Abs(actual.Hour - estimate.Hour);
             _windows++;
         }
 
@@ -81,7 +87,8 @@ internal static class ForecastCommand
             comparisons = Names.Select((name, j) => new
             {
                 name, baseline = _reference[j].Summary(), matchedModel = _matched[j].Summary(),
-                baselineWinsMae = _reference[j].Mae < _matched[j].Mae
+                baselineWinsMae = _reference[j].Mae is double baseline && _matched[j].Mae is double model
+                    ? baseline < model : (bool?)null
             })
         };
     }
