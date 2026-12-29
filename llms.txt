@@ -5,8 +5,7 @@ Repository: https://github.com/surajmandalcell/eufelia_bacnet_simulator
 .NET 10 SDK. UDP 47808, HTTP 8425. Protocol revision 14. No authentication.
 Use --bind 127.0.0.1 for local tests. Never connect to live equipment.
 
-[ARM64 simulator measurements and raw trials](./simulator_benchmark.html)
-[Raspberry Pi Zero 2 W model prototype](./benchmark.html)
+[Benchmark](./benchmark.html) — ARM64 simulator and Raspberry Pi Zero 2 W prototype results and raw data.
 
 ## Build, test and run from the repository root
 dotnet build -c Release
