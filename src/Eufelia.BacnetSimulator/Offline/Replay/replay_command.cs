@@ -62,7 +62,7 @@ internal static class ReplayCommand
             Console.CancelKeyPress += Cancel;
             try
             {
-                using var index = new HistoryIndex(HistoryImport.Read(path), cancellation: stop.Token);
+                using var index = new HistoryIndex(HistoryImport.Read(path, error), cancellation: stop.Token);
                 var clock = new ReplayClock(index, analog, interval) { Speed = speed, Loop = loop };
                 if (seek.HasValue) clock.Seek(seek.Value);
                 if (!paused) clock.Play();

@@ -240,6 +240,71 @@ public sealed class ReplayTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, 672, 168)]
+    [InlineData(true, 674, 146)]
+    public void Excel_leap_day_is_checked_before_corrections_in_every_consumer(
+        bool epoch1904, int count, int holdout)
+    {
+        string path = Path.Combine(folder.FullName, "boundary.xlsx");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            using (var book = new StreamWriter(zip.CreateEntry("xl/workbook.xml").Open()))
+                book.Write($"<workbook><workbookPr date1904=\"{(epoch1904 ? 1 : 0)}\"/></workbook>");
+            using var sheet = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            sheet.Write("""
+                <worksheet><sheetData><row r="1">
+                <c t="inlineStr"><is><t>timestamp</t></is></c>
+                <c t="inlineStr"><is><t>quality</t></is></c>
+                <c t="inlineStr"><is><t>T</t></is></c></row>
+                """);
+            int row = 10;
+            void Add(double time, int value)
+            {
+                sheet.Write($"<row r=\"{row}\"><c><v>{time:R}</v></c><c r=\"C{row}\"><v>{value}</v></c></row>");
+                row++;
+            }
+            for (int day = 33; day <= 61; day++)
+                for (int hour = 0; hour < 24; hour++)
+                    if (day != 60 || hour is 0 or 12) Add(day + hour / 24d, day * 100 + hour);
+            Add(61.5, 99);
+            sheet.Write("</sheetData></worksheet>");
+        }
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, ReplayCommand.Run([path, "--speed", "1000000"], TextReader.Null, output, error, new StepTimer()));
+        var ledger = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Skip(1)
+            .Select(line => line.Split(',')).ToDictionary(row => DateTimeOffset.Parse(row[0]), row => row[2]);
+        var before = new DateTimeOffset(epoch1904 ? 1904 : 1900, 2, epoch1904 ? 29 : 28, 0, 0, 0, TimeSpan.Zero);
+        var after = before.AddDays(epoch1904 ? 2 : 1);
+        Assert.Equal(count, ledger.Count);
+        Assert.Equal("5900", ledger[before]);
+        Assert.Equal("5912", ledger[before.AddHours(12)]);
+        Assert.Equal("6100", ledger[after]);
+        Assert.Equal("99", ledger[after.AddHours(12)]);
+        if (epoch1904)
+        {
+            Assert.Empty(error.ToString());
+            Assert.Equal("6000", ledger[before.AddDays(1)]);
+            Assert.Equal("6012", ledger[before.AddDays(1).AddHours(12)]);
+        }
+        else
+        {
+            Assert.Contains("Row 658", error.ToString());
+            Assert.Contains("Row 659", error.ToString());
+            Assert.Contains("1900-02-29", error.ToString());
+        }
+        Assert.Equal(count, Assert.Single(HistoryGrid.Load(path).Channels).Values.Count(v => v.HasValue));
+        string forecast = path + ".json", site = path + ".site";
+        Assert.Equal(0, ForecastCommand.Run(["--input", path, "--out", forecast]));
+        Assert.Equal(0, SynthesizeCommand.Run(["--input", path, "--out", site]));
+        using var scores = System.Text.Json.JsonDocument.Parse(File.ReadAllText(forecast));
+        using var report = System.Text.Json.JsonDocument.Parse(File.ReadAllText(site + ".report.json"));
+        foreach (var horizon in scores.RootElement.GetProperty("forecasts").EnumerateArray())
+            Assert.Equal(holdout, horizon.GetProperty("test").GetProperty("model").GetProperty("samples").GetInt32());
+        Assert.Equal(holdout, report.RootElement.GetProperty("points")[0].GetProperty("observed").GetProperty("samples").GetInt32());
+    }
+
+    [Theory]
     [InlineData(0, "1899-12-31T00:00:00Z")]
     [InlineData(46023.08333333333, "2026-01-01T02:00:00Z")]
     [InlineData(46023.08333912037, "2026-01-01T02:00:00.500Z")]

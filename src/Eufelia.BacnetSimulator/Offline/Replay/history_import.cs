@@ -10,12 +10,14 @@ internal static class HistoryImport
     const int MaxColumns = 16384;
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-    public static IEnumerable<HistorySample> Read(string path)
+    public static IEnumerable<HistorySample> Read(string path, TextWriter? warnings = null)
     {
         bool excel = Path.GetExtension(path).Equals(".xlsx", StringComparison.OrdinalIgnoreCase);
         using var file = File.OpenRead(path);
         bool epoch1904 = false;
-        using var rows = (excel ? HistoryWorkbook.Rows(file, value => epoch1904 = value) : Csv(file)).GetEnumerator();
+        int row = 1;
+        using var rows = (excel ? HistoryWorkbook.Rows(file, value => epoch1904 = value, n => row = n)
+            : Csv(file)).GetEnumerator();
         if (!rows.MoveNext()) throw new InvalidDataException("History has no header.");
         var header = rows.Current;
         var keys = header.Select(h => h.ToLowerInvariant().Replace(" ", "").Replace("_", "")).ToArray();
@@ -47,10 +49,9 @@ internal static class HistoryImport
             if (channels.Count == 0) throw new InvalidDataException("Expected at least one point column.");
         }
 
-        int row = 1;
         while (rows.MoveNext())
         {
-            row++;
+            if (!excel) row++;
             var cells = rows.Current;
             if (cells.Length > header.Length) throw new InvalidDataException($"Row {row} exceeds the header width.");
             string Get(int i) => i < 0 || i >= cells.Length ? "" : cells[i];
@@ -59,6 +60,12 @@ internal static class HistoryImport
             if (excel && double.TryParse(date, NumberStyles.Float, Invariant, out double serial)
                 && serial is >= 0 and < 2957000)
             {
+                // Excel reserves a whole day for a date that never occurred.
+                if (!epoch1904 && serial is >= 60 and < 61)
+                {
+                    (warnings ?? Console.Error).WriteLine($"Row {row} skipped. Excel serial {serial:R} refers to the nonexistent date 1900-02-29.");
+                    continue;
+                }
                 var epoch = epoch1904 ? new DateTime(1904, 1, 1) : new DateTime(1899, 12, serial < 60 ? 31 : 30);
                 // Decimal Excel days can fall a few ticks short of an exact hour.
                 double milliseconds = Math.Round(serial * TimeSpan.FromDays(1).TotalMilliseconds);
