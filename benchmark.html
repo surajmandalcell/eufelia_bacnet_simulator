@@ -231,6 +231,13 @@ const fate = r => [
   { name: "Sent, never answered (lost)", v: r.missing, color: "var(--lost)" },
   { name: "Never sent", v: r.unsent, color: "var(--never)" },
 ];
+/* Offered minus replies, per second of the burst. The parts add up to the gap whatever the burst length. */
+const HIGH_LOAD = 18000;                                     // reads/s; the single worker stops lower, so it shows its highest load
+const highLoads = c => c.loads.at(-1).rate < HIGH_LOAD ? c.loads.slice(-1) : c.loads.filter(l => l.rate >= HIGH_LOAD);
+const gap = r => (r.offered - r.completed_window) / r.seconds;
+const gapParts = r => fate(r).slice(1).map(p => ({ ...p, v: p.v / r.seconds }));
+// Offered minus the rounded replies, so the three numbers in a row agree.
+const gapText = r => gap(r) > 0 && r.rate <= Math.round(r.rps) ? "<1" : (r.rate - Math.round(r.rps)).toLocaleString("en-US");
 const broken = rows.filter(r => r.offered - r.sent !== r.unsent || r.sent - r.completed !== r.missing
   || r.completed_window > r.completed || r.completed_window > r.sent_window || r.sent_window > r.sent);
 
@@ -552,6 +559,43 @@ function figure(cls, title, note, keys) {
     keys.length > 1 ? legend : null, host);
   return { node, host };
 }
+/* The distance to the dashed line in the throughput chart, enlarged and split by what happened to those reads. */
+function gapFigure(picked) {
+  const list = picked.flatMap(({ c, color }) => highLoads(c).map(l => ({ c, color, l, r: l.pick, all: l.trials.map(gap) })))
+    .sort((a, b) => a.l.rate - b.l.rate);
+  const ticks = niceTicks(Math.max(...list.flatMap(d => d.all)), 4), most = ticks.at(-1), at = v => 100 * v / most + "%";
+  const { node, host } = figure("full", "High load: offered minus replies (reads/s)", ["The scale is linear and starts at zero, so small gaps stay visible.",
+    `Loads from ${int(HIGH_LOAD)} reads/s are shown, or the highest load of a configuration that stops lower.`,
+    "Each bar is the trial with the median answered rate. Select a row to see that burst."], []);
+  const col = (name, unit) => h("span", null, name, h("small", null, unit));
+  host.classList.add("gap");
+  host.append(
+    h("div", { class: "legend" }, gapParts(list[0].r).map((p, i) => h("span", null, sw(p.color),
+      p.name + (list.some(d => d.l.trials.some(r => gapParts(r)[i].v)) ? "" : ": none"))), h("span", null, h("i", { class: "range" }), "Range across trials")),
+    h("div", { class: "rowhead" }, col("Offered", "reads/s"), h("span", null, "Configuration"), col("Replies", "reads/s"), col("Offered minus replies", "by outcome"), col("Gap", "reads/s"), col("Queue time", "after burst")),
+    h("div", { class: "rows" },
+      h("div", { class: "rules", "aria-hidden": "true" }, h("div", null, ticks.map(t => h("i", { style: "left:" + at(t) })))),
+      list.map(({ c, color, l, r, all }, i) => {
+        const least = Math.min(...all), worst = Math.max(...all), marks = bar(gapParts(r), most);
+        // Under a pixel, the end caps would hide the bar. The tooltip still has the range.
+        if (worst - least > most / 1000) marks.append(h("i", { class: "range", style: `left:${at(least)};width:${at(worst - least)}` }));
+        const show = e => {
+          const b = e.currentTarget.getBoundingClientRect();
+          showTip(e.clientX || b.left + b.width / 2, e.clientY || b.top, `${c.shortName}, ${int(l.rate)} reads/s offered, trial ${r.trial}`, [
+            { color, value: int(r.rps) + " reads/s", label: `replies, ${pct(r.completed_window, r.offered)} of the offered load` },
+            ...fate(r).slice(1).map(p => ({ color: p.color, value: int(p.v), label: `${p.name}, ${pct(p.v, r.offered)}` })),
+            { value: sec(r.drain), label: r.unsent ? `queue time, stopped at the ${dec(r.grace)} s limit` : "queue time after the burst" },
+            ...(worst > least ? [{ value: `${dec(least)} to ${dec(worst)}`, label: `reads/s gap across ${plural(all.length, "trial")}` }] : []), ...missTips(l)]);
+        };
+        return h("button", {
+          type: "button", class: "row num" + (i && list[i - 1].l.rate !== l.rate ? " next" : ""),
+          "aria-label": `${int(l.rate)} reads per second offered, ${c.shortName}: ${int(r.rps)} replies, gap ${gapText(r)}. ` + fate(r).slice(1).map(p => `${p.name}: ${int(p.v)}`).join(". ") + `. Queue time ${sec(r.drain)}.` + missText(l),
+          onclick: () => follow(c, l.rate, "burst"), onpointermove: show, onpointerleave: hideTip, onfocus: show, onblur: hideTip,
+        }, h("b", null, int(l.rate)), h("span", null, sw(color), c.shortName), h("b", null, int(r.rps)), marks, h("b", null, gapText(r)), h("b", null, sec(r.drain).replace("under ", "<")));
+      })),
+    h("div", { class: "axis num", "aria-hidden": "true" }, h("div", null, ticks.map(t => h("span", { style: "left:" + at(t) }, short(t))))));
+  return node;
+}
 function drawCharts() {
   hideTip();
   const picked = chosen(), keys = picked.map(p => ({ name: p.c.shortName, color: p.color }));
@@ -594,10 +638,11 @@ function drawCharts() {
   const M = [...configs.filter(c => !state.selected.has(c)).map(c => ({ c, color: "#b3bbc5", quiet: true, pts: ramPts(c) })), ...picked.map(({ c, color }) => ({ c, color, pts: ramPts(c) }))];
 
   clear("charts",
-    add("full", "Throughput (reads/s)", "Replies during the burst. Points show medians and vertical lines show trial ranges." + hollow + "\n\nPeak reads/s\n" + peaks, [...byLoad, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
+    add("full", "Throughput (reads/s)", "Replies during the burst. Both scales are linear and start at zero. Points show medians and vertical lines show trial ranges." + hollow + "\n\nPeak reads/s\n" + peaks, [...byLoad, { name: "Offered", color: "var(--ink-3)", dashed: true }], {
       label: "Reads answered per second against reads offered per second", series: R, mode: "x", ideal: true, height: 380,
       x: linear(farX(R), short), y: linear(top(R), short), value: int, xTitle: "Offered load (reads/s)",
       tip: rateTip(v => int(v) + " reads/s", d => [{ value: pct(d.y, d.x), label: "of the offered load" }]) }),
+    gapFigure(picked),
     add("", "95% latency (log scale)", ["95% of answers arrived within this time. Unsent reads are left out.", "Time is counted from the scheduled start of each read. Each gridline is 10 times the one below." + hollow], byLoad, {
       label: "95th percentile latency against reads offered per second", series: P, mode: "x", skipZero: true,
       x: linear(farX(P), short), y: p95.length ? logTime(p95) : linear(1, dec), value: ms, xTitle: "Offered load (reads/s)",
@@ -622,7 +667,7 @@ function drawCharts() {
       tip: ([d]) => ({ title: d.q.c.full, lines: [
         { color: d.q.color, value: dec(d.y) + " MiB", label: "summed peak memory, highest load median" },
         ...(isWindows ? [] : [{ value: int(lo(d.q.c.rows, "avail")) + " MiB", label: "lowest free memory on the computer" }])] }) }));
-  $("charts").querySelectorAll("figure").forEach((n, i) => plot(jobs[i][0].host, jobs[i][1]));
+  for (const [f, opts] of jobs) plot(f.host, opts);
 }
 
 /* ---------- table ---------- */

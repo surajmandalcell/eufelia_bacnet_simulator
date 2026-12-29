@@ -33,6 +33,12 @@ function pageRules() {
   return vm.runInNewContext(`(() => {${block[1]} return { onTime, topLoad, missesBelowTop, onTimeShare }; })()`);
 }
 
+function gapRules() {
+  const block = page.match(/(const fate = [\s\S]*?)const broken/);
+  assert.ok(block, "the gap rules are missing from benchmark.html");
+  return vm.runInNewContext(`(() => {${block[1]} return { highLoads, gap, gapParts, gapText }; })()`);
+}
+
 const main = { group: "Refresh", n: 4096, cadence: 15, workers: 3 };
 const platforms = [
   { name: "Pi Zero 2 W", file: "ceiling.csv", data: "DATA", count: 82, top: 20000, misses: [] },
@@ -72,6 +78,26 @@ for (const platform of platforms) {
     const rules = pageRules();
     assert.equal(rules.topLoad({ loads: ladder }).rate, top);
     assert.deepEqual(Array.from(rules.missesBelowTop({ loads: ladder }), load => load.rate), below.map(row => row.rate));
+  });
+
+  test(`${platform.name}: the high-load gap is offered minus replies, split into late, lost and unsent`, () => {
+    const { highLoads, gap, gapParts, gapText } = gapRules();
+    for (const row of rows) {
+      const name = `${row.group} ${row.rate}, trial ${row.trial}`;
+      const parts = Array.from(gapParts(row), part => part.v * row.seconds);
+      [row.completed - row.completed_window, row.missing, row.unsent].forEach((count, i) =>
+        assert.ok(Math.abs(parts[i] - count) < 1e-6, `${name}, part ${i}`));
+      assert.ok(Math.abs(gap(row) - (row.rate - row.rps)) < .001, name);
+      const shown = gapText(row), short = row.rate - Math.round(row.rps);
+      assert.equal(shown, short ? short.toLocaleString("en-US") : row.completed_window < row.offered ? "<1" : "0", name);
+    }
+
+    const kinds = [...new Set(rows.map(row => JSON.stringify({ group: row.group, n: row.n, cadence: row.cadence, workers: row.workers })))];
+    for (const kind of kinds) {
+      const ladder = loads(rows, JSON.parse(kind)), shown = Array.from(highLoads({ loads: ladder }), load => load.rate);
+      const high = ladder.map(load => load.rate).filter(rate => rate >= 18000);
+      assert.deepEqual(shown, high.length ? high : [ladder.at(-1).rate], kind);
+    }
   });
 }
 
