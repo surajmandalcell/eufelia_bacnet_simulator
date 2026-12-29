@@ -41,13 +41,17 @@ The first snapshot shows Temp at 22 C, Occupied at 1 and Flow with a blank value
 | `show` | Print a snapshot without moving the clock. |
 | `quit` | End the session. |
 
-Use `--interactive` to accept commands while playing. `--paused` enables controls and starts paused. Seek and rewind preserve the play state and restart the snapshot interval. At the end, an interactive session pauses until you rewind or seek and play again. Closing stdin lets playback finish or exits if paused. `--loop` repeats until interrupted with Ctrl+C or turned off. A single timestamp plays once.
+Use `--interactive` to accept commands while playing. `--paused` enables controls and starts paused. Seek and rewind preserve the play state and restart the snapshot interval.
+
+Replay ignores blank lines and lines containing only whitespace. An unknown command prints a warning to standard error and leaves the session open. For example, enter `unknown` and then `show` in the paused example above. The snapshot still shows Temp at 22 C. An invalid speed or a seek outside the recording still ends replay with exit code 2.
+
+With looping off, an interactive session pauses at the end until you rewind or seek and play again. Closing standard input exits a paused session or lets active playback finish. Turn looping off before closing input if you want playback to stop at the end. `--loop` repeats until interrupted with Ctrl+C or turned off. A single timestamp plays once.
 
 The clock uses elapsed time from a monotonic timer. Output speed depends on the reader keeping up. Replay retains recorded timestamps when output falls behind. During a long update a pending control takes effect after a complete timestamp.
 
 ## Prepare an export
 
-Use UTF-8 CSV with commas, tabs, semicolons or pipes, or the first worksheet of an `.xlsx` workbook. Put the header first. Workbook cells use cached values. Replay reads shared and inline strings, sparse cells and serial dates in the 1900 or 1904 date system. It rounds Excel serial dates to the nearest millisecond. It does not evaluate formulas or read legacy `.xls` files.
+Use UTF-8 CSV with commas, tabs, semicolons or pipes, or the first worksheet of an `.xlsx` workbook. Put the header first. Workbook cells use cached values. Replay reads shared and inline strings and sparse cells. It does not evaluate formulas or read legacy `.xls` files.
 
 Long exports need a timestamp, point and value. Units and quality are optional. Header matching ignores case, spaces and underscores. For example, a historian can supply this tabular data.
 
@@ -66,11 +70,33 @@ timestamp,Temp [C],Temp.quality,Occupied [binary]
 ```
 
 - Use ISO 8601 timestamps with offsets, or Unix time in 10-digit seconds or 13-digit milliseconds. Replay converts to UTC and treats dates without offsets as UTC. Use a decimal point for numeric values.
-- Point names are case sensitive. Rows can arrive out of order. The last row for the same point and instant wins.
+- Point names are case sensitive. Rows can arrive out of order. The last imported row for the same point and instant wins.
 - Blank quality defaults to `good`. Replay accepts `good`, `valid`, `ok`, `true`, `1`, `192`, `0xc0`, `good (192)` and `interpolated` regardless of case. Other quality labels remain visible with a null value. Map vendor-specific codes before import.
 - Blanks and explicit missing tokens such as `N/A` produce `missing`. Unrecognized numbers produce `invalid`. On/off, active/inactive, occupied/unoccupied and true/false map to 1/0. A blank wide cell marks a gap. Omit a long-format row to keep the previous reading instead.
 - Every point starts missing until its first sample. Values hold until the next sample, including after the final reading. A gap holds null until a valid reading arrives. There is no automatic expiry.
 - Repeat `--interpolate POINT` for each continuous signal. Replay linearly interpolates between adjacent valid samples in the same unit and sets quality to `interpolated`. It preserves recorded values at their exact timestamps. Units `binary`, `bool`, `boolean`, `state`, `enum` and `on/off` always hold. Leave other discrete points out of the interpolation list.
+
+### Excel dates
+
+Replay, forecasting and synthesis use the workbook's date system. In the 1900 system, Excel reserves serial 60 for February 29, 1900, a date that never occurred. For every timestamp from 60 up to but excluding 61, the importer skips the entire row before rounding or applying corrections. It writes one warning per skipped row to standard error, using the worksheet row number even when rows have gaps.
+
+```text
+Row 658 skipped. Excel serial 60 refers to the nonexistent date 1900-02-29.
+Row 659 skipped. Excel serial 60.5 refers to the nonexistent date 1900-02-29.
+```
+
+The importer rounds valid serial dates to the nearest millisecond. The same serials in a 1904 workbook are valid. All times below are UTC.
+
+| Serial | 1900 system | 1904 system |
+| --- | --- | --- |
+| 59 | 1900-02-28 00:00 | 1904-02-29 00:00 |
+| 59.5 | 1900-02-28 12:00 | 1904-02-29 12:00 |
+| 60 | Skipped | 1904-03-01 00:00 |
+| 60.5 | Skipped | 1904-03-01 12:00 |
+| 61 | 1900-03-01 00:00 | 1904-03-02 00:00 |
+| 61.5 | 1900-03-01 12:00 | 1904-03-02 12:00 |
+
+Skipping 60 and 60.5 preserves the readings at 59 and 59.5. In either date system, if point `T` has value 6112 at 61.5 and a later row supplies 99 at 61.5, the index keeps 99.
 
 ## Use from C# in the simulator
 
@@ -92,7 +118,7 @@ replay.Advance(TimeSpan.FromMilliseconds(400), sample => Console.WriteLine(sampl
 replay.Pause();
 ```
 
-Call `Sync` after a simulator jump or tick to sample its current time as UTC. For standalone playback, pass real elapsed time to `Advance`. Consume snapshots before moving the clock. Use one thread per index. `HistoryImport.Read(path)` alone streams samples in source order.
+Call `Sync` after a simulator jump or tick to sample its current time as UTC. For standalone playback, pass real elapsed time to `Advance`. Consume snapshots before moving the clock. Use one thread per index. `HistoryImport.Read(path)` alone streams samples in source order. Pass a `TextWriter` as the second argument to collect import warnings.
 
 ## Limits
 

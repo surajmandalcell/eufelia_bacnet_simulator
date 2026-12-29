@@ -56,10 +56,11 @@ def report(root, archive):
             raise ValueError(f"{root}: expected three runs of the same build for {mode} {preset}")
         def mid(name):
             return median(t[name] for t in trials)
+        rss = "–" if any(t.get("peak_rss_mib") is None for t in trials) else f"{mid('peak_rss_mib'):.1f}"
         p99 = median(t["latency_ms"]["p99"] for t in trials)
         failures = sum(t["attempted"] - t["delivered"] for t in trials)
         print(f"| {mode} | {preset} | {points or '–'} | {seconds} | {rate:,} | {mid('delivered_per_s'):,.2f} | "
-              f"{mid('child_cpu_pct'):.1f} | {mid('driver_cpu_pct'):.1f} | {mid('peak_rss_mib'):.1f} | "
+              f"{mid('child_cpu_pct'):.1f} | {mid('driver_cpu_pct'):.1f} | {rss} | "
               f"{p99:,.3f} | {mid('late'):,} | {mid('skipped'):,} | {failures:,} |")
     if live:
         print("\nLive totals", {k: sum(t[k] for t in live) for k in

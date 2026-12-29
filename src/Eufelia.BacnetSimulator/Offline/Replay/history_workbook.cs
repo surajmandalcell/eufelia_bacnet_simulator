@@ -7,7 +7,7 @@ namespace Eufelia.FieldNode.Offline;
 // Only the first worksheet is a history. Never resolve external links or evaluate formulas.
 internal static class HistoryWorkbook
 {
-    public static IEnumerable<string[]> Rows(Stream file, Action<bool> setEpoch)
+    public static IEnumerable<string[]> Rows(Stream file, Action<bool> setEpoch, Action<int> setRow)
     {
         using var archive = new ZipArchive(file, ZipArchiveMode.Read);
         XmlReader Open(string name, long max = 16L << 20)
@@ -65,9 +65,12 @@ internal static class HistoryWorkbook
         }
 
         using var xml = Open(sheet, 1L << 30);
+        int number = 0;
         while (xml.Read())
         {
             if (xml.NodeType != XmlNodeType.Element || xml.LocalName != "row") continue;
+            number = int.TryParse(xml.GetAttribute("r"), out int r) && r is > 0 and <= 1048576 ? r : number + 1;
+            setRow(number);
             using var row = xml.ReadSubtree();
             var cells = new List<string>();
             int characters = 0;

@@ -160,6 +160,66 @@ public sealed class ReplayTests : IDisposable
     }
 
     [Fact]
+    public void Blank_and_unknown_controls_preserve_the_paused_position_until_show_and_rewind()
+    {
+        string path = FileWith("""
+            timestamp,point,value,unit,quality
+            2026-01-01T08:00:00Z,Temp,20,C,good
+            2026-01-01T08:00:00Z,Occupied,0,binary,good
+            2026-01-01T08:00:03Z,Occupied,1,binary,good
+            2026-01-01T08:00:04Z,Flow,,L/s,bad
+            2026-01-01T08:00:08Z,Temp,24,C,good
+            2026-01-01T08:00:09Z,Flow,32,L/s,good
+            """);
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var input = new Script("\n \t \nunknown\nshow\nrewind\nquit\n");
+        Assert.Equal(0, ReplayCommand.Run([path, "--paused", "--interpolate", "Temp",
+            "--seek", "2026-01-01T08:00:04Z"], input, output, error, new StepTimer()));
+        var rows = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(10, rows.Length);
+        Assert.Equal(rows[1..4], rows[4..7]);
+        Assert.Contains(rows[1..4], s => s.EndsWith(",Temp,22,C,interpolated", StringComparison.Ordinal));
+        Assert.All(rows[7..], s => Assert.StartsWith("2026-01-01T08:00:00.", s));
+        Assert.Equal(6, input.Reads);
+        Assert.EndsWith($"Unknown replay control 'unknown'.{Environment.NewLine}", error.ToString());
+        Assert.DoesNotContain("control ''", error.ToString());
+    }
+
+    sealed class StepTimer : TimeProvider
+    {
+        long now;
+        public override long GetTimestamp() => now += 10 * TimestampFrequency;
+    }
+
+    sealed class Script(string text) : StringReader(text)
+    {
+        public int Reads { get; private set; }
+        public override string? ReadLine()
+        {
+            Reads++;
+            return base.ReadLine();
+        }
+    }
+
+    [Theory]
+    [InlineData("", "1")]
+    [InlineData("play\n", "123")]
+    public void Eof_stops_reading_and_finishes_only_active_playback(string script, string expected)
+    {
+        string path = FileWith("timestamp,T\n1767225600,1\n1767225601,2\n1767225602,3");
+        var input = new Script(script);
+        var output = new StringWriter();
+        Assert.Equal(0, ReplayCommand.Run([path, "--paused"], input, output, TextWriter.Null, new StepTimer()));
+        Assert.Equal(script.Length == 0 ? 1 : 2, input.Reads);
+        var rows = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(expected, string.Concat(rows.Skip(1).Select(row => row.Split(',')[2])));
+        var error = new StringWriter();
+        Assert.Equal(2, ReplayCommand.Run([path + ".absent"], input, output, error));
+        Assert.Contains("Replay failed", error.ToString());
+    }
+
+    [Fact]
     public void Interactive_cli_prints_snapshots_and_escaped_csv_then_plays_to_end()
     {
         string path = FileWith("""
@@ -177,6 +237,71 @@ public sealed class ReplayTests : IDisposable
         Assert.Equal("2026-01-01T00:00:01.0000000Z,\"T,1\",22,C,interpolated", lines[2]);
         Assert.Equal(lines[1], lines[3]);
         Assert.EndsWith("\"T,1\",24,C,Good", lines[4]);
+    }
+
+    [Theory]
+    [InlineData(false, 672, 168)]
+    [InlineData(true, 674, 146)]
+    public void Excel_leap_day_is_checked_before_corrections_in_every_consumer(
+        bool epoch1904, int count, int holdout)
+    {
+        string path = Path.Combine(folder.FullName, "boundary.xlsx");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            using (var book = new StreamWriter(zip.CreateEntry("xl/workbook.xml").Open()))
+                book.Write($"<workbook><workbookPr date1904=\"{(epoch1904 ? 1 : 0)}\"/></workbook>");
+            using var sheet = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            sheet.Write("""
+                <worksheet><sheetData><row r="1">
+                <c t="inlineStr"><is><t>timestamp</t></is></c>
+                <c t="inlineStr"><is><t>quality</t></is></c>
+                <c t="inlineStr"><is><t>T</t></is></c></row>
+                """);
+            int row = 10;
+            void Add(double time, int value)
+            {
+                sheet.Write($"<row r=\"{row}\"><c><v>{time:R}</v></c><c r=\"C{row}\"><v>{value}</v></c></row>");
+                row++;
+            }
+            for (int day = 33; day <= 61; day++)
+                for (int hour = 0; hour < 24; hour++)
+                    if (day != 60 || hour is 0 or 12) Add(day + hour / 24d, day * 100 + hour);
+            Add(61.5, 99);
+            sheet.Write("</sheetData></worksheet>");
+        }
+        var output = new StringWriter();
+        var error = new StringWriter();
+        Assert.Equal(0, ReplayCommand.Run([path, "--speed", "1000000"], TextReader.Null, output, error, new StepTimer()));
+        var ledger = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Skip(1)
+            .Select(line => line.Split(',')).ToDictionary(row => DateTimeOffset.Parse(row[0]), row => row[2]);
+        var before = new DateTimeOffset(epoch1904 ? 1904 : 1900, 2, epoch1904 ? 29 : 28, 0, 0, 0, TimeSpan.Zero);
+        var after = before.AddDays(epoch1904 ? 2 : 1);
+        Assert.Equal(count, ledger.Count);
+        Assert.Equal("5900", ledger[before]);
+        Assert.Equal("5912", ledger[before.AddHours(12)]);
+        Assert.Equal("6100", ledger[after]);
+        Assert.Equal("99", ledger[after.AddHours(12)]);
+        if (epoch1904)
+        {
+            Assert.Empty(error.ToString());
+            Assert.Equal("6000", ledger[before.AddDays(1)]);
+            Assert.Equal("6012", ledger[before.AddDays(1).AddHours(12)]);
+        }
+        else
+        {
+            Assert.Contains("Row 658", error.ToString());
+            Assert.Contains("Row 659", error.ToString());
+            Assert.Contains("1900-02-29", error.ToString());
+        }
+        Assert.Equal(count, Assert.Single(HistoryGrid.Load(path).Channels).Values.Count(v => v.HasValue));
+        string forecast = path + ".json", site = path + ".site";
+        Assert.Equal(0, ForecastCommand.Run(["--input", path, "--out", forecast]));
+        Assert.Equal(0, SynthesizeCommand.Run(["--input", path, "--out", site]));
+        using var scores = System.Text.Json.JsonDocument.Parse(File.ReadAllText(forecast));
+        using var report = System.Text.Json.JsonDocument.Parse(File.ReadAllText(site + ".report.json"));
+        foreach (var horizon in scores.RootElement.GetProperty("forecasts").EnumerateArray())
+            Assert.Equal(holdout, horizon.GetProperty("test").GetProperty("model").GetProperty("samples").GetInt32());
+        Assert.Equal(holdout, report.RootElement.GetProperty("points")[0].GetProperty("observed").GetProperty("samples").GetInt32());
     }
 
     [Theory]
