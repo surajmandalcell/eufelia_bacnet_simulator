@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Xml;
 
@@ -15,8 +14,10 @@ internal static class ReplayCommand
 
     public static int Run(string[] args) => Run(args, Console.In, Console.Out, Console.Error);
 
-    internal static int Run(string[] args, TextReader input, TextWriter output, TextWriter error)
+    internal static int Run(string[] args, TextReader input, TextWriter output, TextWriter error,
+        TimeProvider? timer = null)
     {
+        timer ??= TimeProvider.System;
         if (args is ["--help"] or ["-h"]) { output.WriteLine(Usage); return 0; }
         try
         {
@@ -79,11 +80,11 @@ internal static class ReplayCommand
                 if (interactive) error.WriteLine(Usage);
                 Task<string?>? command = interactive ? Task.Run(input.ReadLine) : null;
                 bool ControlPending() => command is { IsCompletedSuccessfully: true, Result: not null };
-                var last = Stopwatch.GetTimestamp();
+                var last = timer.GetTimestamp();
                 while (!stop.IsCancellationRequested)
                 {
-                    long now = Stopwatch.GetTimestamp();
-                    clock.Advance(Stopwatch.GetElapsedTime(last, now), Write, stop.Token, ControlPending);
+                    long now = timer.GetTimestamp();
+                    clock.Advance(timer.GetElapsedTime(last, now), Write, stop.Token, ControlPending);
                     last = now;
                     output.Flush();
                     if (command is { IsCompleted: true })
@@ -95,6 +96,7 @@ internal static class ReplayCommand
                             var parts = line.Trim().Split(' ', 2, StringSplitOptions.TrimEntries);
                             switch (parts)
                             {
+                                case [""]: break;
                                 case ["quit"]: return 0;
                                 case ["pause"]: clock.Pause(); Show(); break;
                                 case ["play"]: clock.Play(); break;
@@ -104,7 +106,7 @@ internal static class ReplayCommand
                                 case ["loop", "on"]: clock.Loop = true; break;
                                 case ["loop", "off"]: clock.Loop = false; break;
                                 case ["show"]: Show(); break;
-                                default: throw new ArgumentException($"Unknown replay control '{line}'.");
+                                default: error.WriteLine($"Unknown replay control '{line}'."); break;
                             }
                             output.Flush();
                             command = Task.Run(input.ReadLine);

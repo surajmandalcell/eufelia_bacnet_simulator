@@ -160,6 +160,66 @@ public sealed class ReplayTests : IDisposable
     }
 
     [Fact]
+    public void Blank_and_unknown_controls_preserve_the_paused_position_until_show_and_rewind()
+    {
+        string path = FileWith("""
+            timestamp,point,value,unit,quality
+            2026-01-01T08:00:00Z,Temp,20,C,good
+            2026-01-01T08:00:00Z,Occupied,0,binary,good
+            2026-01-01T08:00:03Z,Occupied,1,binary,good
+            2026-01-01T08:00:04Z,Flow,,L/s,bad
+            2026-01-01T08:00:08Z,Temp,24,C,good
+            2026-01-01T08:00:09Z,Flow,32,L/s,good
+            """);
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var input = new Script("\n \t \nunknown\nshow\nrewind\nquit\n");
+        Assert.Equal(0, ReplayCommand.Run([path, "--paused", "--interpolate", "Temp",
+            "--seek", "2026-01-01T08:00:04Z"], input, output, error, new StepTimer()));
+        var rows = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(10, rows.Length);
+        Assert.Equal(rows[1..4], rows[4..7]);
+        Assert.Contains(rows[1..4], s => s.EndsWith(",Temp,22,C,interpolated", StringComparison.Ordinal));
+        Assert.All(rows[7..], s => Assert.StartsWith("2026-01-01T08:00:00.", s));
+        Assert.Equal(6, input.Reads);
+        Assert.EndsWith($"Unknown replay control 'unknown'.{Environment.NewLine}", error.ToString());
+        Assert.DoesNotContain("control ''", error.ToString());
+    }
+
+    sealed class StepTimer : TimeProvider
+    {
+        long now;
+        public override long GetTimestamp() => now += 10 * TimestampFrequency;
+    }
+
+    sealed class Script(string text) : StringReader(text)
+    {
+        public int Reads { get; private set; }
+        public override string? ReadLine()
+        {
+            Reads++;
+            return base.ReadLine();
+        }
+    }
+
+    [Theory]
+    [InlineData("", "1")]
+    [InlineData("play\n", "123")]
+    public void Eof_stops_reading_and_finishes_only_active_playback(string script, string expected)
+    {
+        string path = FileWith("timestamp,T\n1767225600,1\n1767225601,2\n1767225602,3");
+        var input = new Script(script);
+        var output = new StringWriter();
+        Assert.Equal(0, ReplayCommand.Run([path, "--paused"], input, output, TextWriter.Null, new StepTimer()));
+        Assert.Equal(script.Length == 0 ? 1 : 2, input.Reads);
+        var rows = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(expected, string.Concat(rows.Skip(1).Select(row => row.Split(',')[2])));
+        var error = new StringWriter();
+        Assert.Equal(2, ReplayCommand.Run([path + ".absent"], input, output, error));
+        Assert.Contains("Replay failed", error.ToString());
+    }
+
+    [Fact]
     public void Interactive_cli_prints_snapshots_and_escaped_csv_then_plays_to_end()
     {
         string path = FileWith("""
