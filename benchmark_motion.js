@@ -41,7 +41,7 @@
     }
     viewport = innerWidth;
   });
-  for (const root of document.querySelectorAll("#charts, #fate, #stages")) {
+  for (const root of document.querySelectorAll("#charts, #fate, #stages, #secondsPlot")) {
     replaced.observe(root, { childList: true });
   }
   queue(document);
