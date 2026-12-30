@@ -10,7 +10,7 @@ const page = read("benchmark.html");
 
 function trials(file) {
   // Four Pi trials have no swap reading: the cell is blank here and the key is absent on the page.
-  const cell = (name, text) => name === "group" ? text : text === "" ? undefined : Number(text);
+  const cell = (name, text) => name === "group" || name === "phase" ? text : text === "" ? undefined : Number(text);
   const [head, ...lines] = read(file).trim().split(/\r?\n/).map(line => line.split(","));
   return lines.map(cells => Object.fromEntries(head.map((name, i) => [name, cell(name, cells[i])])));
 }
@@ -51,7 +51,8 @@ function render(search = "") {
     append(...kids) { this.kids.push(...kids); }
     after() {}
     replaceChildren(...kids) { this.kids = kids; }
-    addEventListener() {}
+    addEventListener(name, run) { (this.on ??= {})[name] = run; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 400 }; }
     querySelectorAll() { return []; }
     all(tag) { return this.kids.flatMap(kid => kid instanceof Node ? [...(kid.tag === tag ? [kid] : []), ...kid.all(tag)] : []); }
   }
@@ -186,8 +187,91 @@ test("Pi 15 s bursts: the table shows the CSV medians and stays off the Windows 
   assert.equal(render("?platform=windows").get("longer").hidden, true);
 });
 
+test("Pi second by second: 156 rows match the page data and add up to the nine trials", () => {
+  const nine = trials("sustained.csv"), rows = trials("sustained_intervals.csv"), shown = embedded("INTERVAL_DATA");
+  assert.equal(nine.length, 9);
+  assert.equal(rows.length, 156);
+  assert.equal(new Set(nine.map(row => `${row.rate}/${row.trial}`)).size, 9);
+  assert.deepEqual(shown.trials.map(trial => [trial.rate, trial.trial]), nine.map(row => [row.rate, row.trial]));
+  assert.deepEqual([shown.n, shown.cadence, shown.workers, shown.seconds, shown.grace], [4096, 15, 3, 15, 3]);
+
+  nine.forEach((trial, i) => {
+    const own = rows.filter(row => row.aggregate_row === i + 1), name = `${trial.rate}, trial ${trial.trial}`;
+    const sum = (key, list = own) => list.reduce((total, row) => total + row[key], 0);
+    for (const row of own) for (const key of ["n", "cadence", "workers", "rate", "seconds", "grace", "trial"]) assert.equal(row[key], trial[key], name);
+    assert.deepEqual(own.map(row => row.second), own.map((_, second) => second), name);
+    assert.deepEqual(shown.trials[i].intervals, own.map(row => shown.columns.map(key => row[key])), name);
+    const load = own.filter(row => row.phase === "load");
+    assert.equal(load.length, 15, name);
+    for (const row of own) {
+      assert.equal(row.answered, row.on_time + row.from_earlier, name);
+      assert.equal(row.offered, row.on_time + row.replied_later + row.unsent + row.missing, name);
+      assert.equal(row.queue_end, row.pending_end + row.inflight_end, name);
+    }
+    assert.deepEqual(["offered", "sent", "answered", "unsent", "missing"].map(key => sum(key)),
+      ["offered", "sent", "completed", "unsent", "missing"].map(key => trial[key]), name);
+    assert.equal(sum("answered", load), trial.completed_window, name);
+    assert.equal(sum("sent", load), trial.sent_window, name);
+    assert.ok(Math.abs(sum("span_s") - trial.elapsed) < .001, name);
+  });
+});
+
+test("Pi second by second: opens on the median 22,000 trial, switches load and trial, and stays off the Windows tab", () => {
+  const nine = trials("sustained.csv"), count = value => value.toLocaleString("en-US");
+  const ids = render();
+  const pressed = id => ids.get(id).all("button").filter(button => button.attrs["aria-pressed"] === "true").map(button => button.text);
+  const press = (id, text) => ids.get(id).all("button").find(button => button.text === text).on.click();
+  const matches = (rate, number) => {
+    const row = nine.find(trial => trial.rate === rate && trial.trial === number), story = ids.get("secondsStory").text;
+    assert.deepEqual([pressed("secondsRates"), pressed("secondsTrials")], [[count(rate)], [String(number)]]);
+    assert.ok(story.includes(`answered ${count(Math.round(row.rps))} reads/s`), story);
+    assert.ok(story.includes(`${count(row.offered - row.completed_window)} reads were still waiting`), story);
+    assert.equal(story.includes(`${count(row.unsent)} never sent`), row.unsent > 0, story);
+    const middle = nine.filter(trial => trial.rate === rate).sort((a, b) => a.rps - b.rps)[1];
+    assert.equal(story.includes("the median of three trials"), row === middle, story);
+  };
+  matches(22000, 3);
+  assert.deepEqual(ids.get("secondsRates").all("button").map(button => button.text), ["20,000", "22,000", "30,000"]);
+  press("secondsRates", "30,000"); matches(30000, 2);
+  press("secondsTrials", "1"); matches(30000, 1);
+  press("secondsRates", "20,000"); matches(20000, 3);
+  press("secondsRates", "22,000"); press("secondsTrials", "2"); matches(22000, 2);
+
+  // Every nonzero part of a second is one bar, on screen and never negative.
+  for (const { rate, trial, intervals } of embedded("INTERVAL_DATA").trials) {
+    press("secondsRates", count(rate)); press("secondsTrials", String(trial));
+    const bars = ids.get("secondsPlot").all("g")[0].all("rect").map(bar => ["x", "y", "width", "height"].map(key => Number(bar.attrs[key])));
+    assert.equal(bars.length, intervals.flatMap(([, , onTime, earlier, later, unsent, missing]) => [onTime, earlier, onTime, later, unsent, missing]).filter(Boolean).length);
+    for (const [x, y, width, height] of bars) assert.ok(x >= 54 && x + width <= 800 && y >= 0 && width > 0 && height > 0);
+  }
+
+  // The arrow keys read one second at a time and stop at both ends.
+  press("secondsRates", "30,000");
+  const plot = ids.get("secondsPlot").all("svg")[0], key = name => plot.on.keydown({ key: name, preventDefault() {} });
+  key("ArrowRight");
+  assert.match(ids.get("tip").text, /^Second 0 to 119,711answered, of 30,000 offered/);
+  for (let i = 0; i < 30; i++) key("ArrowRight");
+  assert.match(ids.get("tip").text, /^From 18 s to the last answer, under 0\.01 s192answered, none offered/);
+  assert.match(ids.get("tip").text, /82,456left in the queue, never sent$/);
+
+  assert.match(ids.get("secondsSub").text, /local socket prototype.*4,096 controllers, 15 s updates, 3 workers.*offered for 15 s.*up to 3 s more/);
+  assert.equal(ids.get("trialsCsv").text, "Trials CSV (9 rows)");
+  assert.equal(ids.get("secondsCsv").text, "Per-second CSV (156 rows)");
+  assert.match(page, /id="trialsCsv" href="\.\/sustained\.csv" download/);
+  assert.match(page, /id="secondsCsv" href="\.\/sustained_intervals\.csv" download/);
+
+  // On Windows the whole section is hidden and the chart is never drawn.
+  const section = page.match(/<section class="block" id="longer" hidden>([\s\S]*?)<\/section>/)[1];
+  assert.match(section, /id="seconds"/);
+  const windows = render("?platform=windows");
+  assert.equal(windows.get("longer").hidden, true);
+  assert.equal(windows.get("secondsPlot").kids.length, 0);
+});
+
 test("without scripting, the page links every CSV file and keeps the Pi tab current", () => {
   const fallback = page.match(/<noscript>([\s\S]*?)<\/noscript>/)[1];
+  assert.match(fallback, /href="\.\/sustained\.csv" download/);
+  assert.match(fallback, /href="\.\/sustained_intervals\.csv" download/);
   assert.match(fallback, /href="\.\/ceiling_15s\.csv" download/);
   assert.match(fallback, /href="\.\/ceiling\.csv" download/);
   assert.match(fallback, /href="\.\/windows\.csv" download/);

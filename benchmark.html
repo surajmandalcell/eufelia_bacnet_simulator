@@ -25,7 +25,7 @@
 </div>
 
 <div class="view" id="pi">
-<noscript><p class="wrap empty">The charts on this page need JavaScript. All trials are available as CSV files: <a href="./ceiling.csv" download>Pi Zero 2 W</a>, <a href="./ceiling_15s.csv" download>Pi Zero 2 W in 15 s bursts</a> and <a href="./windows.csv" download>Windows + Docker</a>.</p></noscript>
+<noscript><p class="wrap empty">The charts on this page need JavaScript. All trials are available as CSV files: <a href="./ceiling.csv" download>Pi Zero 2 W</a>, <a href="./ceiling_15s.csv" download>Pi Zero 2 W in 15 s bursts</a>, <a href="./sustained.csv" download>nine more 15 s Pi trials</a>, <a href="./sustained_intervals.csv" download>the same nine second by second</a> and<a href="./windows.csv" download>Windows + Docker</a>.</p></noscript>
 
 <div id="empty" class="wrap empty" hidden>
   <h2>The results did not load</h2>
@@ -100,6 +100,27 @@
       </div>
       <div class="legend" id="longerLegend"></div>
       <div class="runs num" id="runs"></div>
+      <div class="seconds" id="seconds">
+        <div class="head">
+          <div>
+            <div class="cap" id="secondsCap"><h3>15 s load, second by second</h3></div>
+            <p class="sub" id="secondsSub"></p>
+          </div>
+          <div class="actions num">
+            <a class="plain" id="trialsCsv" href="./sustained.csv" download>Trials CSV</a>
+            <a class="plain" id="secondsCsv" href="./sustained_intervals.csv" download>Per-second CSV</a>
+          </div>
+        </div>
+        <div class="actions choose">
+          <span class="lab" id="secondsRateLab">Offered reads/s</span>
+          <div class="steps num" id="secondsRates" role="group" aria-labelledby="secondsRateLab"></div>
+          <span class="lab" id="secondsTrialLab">Trial</span>
+          <div class="steps num" id="secondsTrials" role="group" aria-labelledby="secondsTrialLab"></div>
+        </div>
+        <p class="story" id="secondsStory" aria-live="polite"></p>
+        <div class="legend" id="secondsLegend"></div>
+        <div class="plot" id="secondsPlot"></div>
+      </div>
     </div>
   </section>
 
@@ -139,6 +160,9 @@ const DATA = {"limits":[["Scope","A separate, isolated Python and C prototype wi
 </script>
 <script>
 const BURST_DATA = {"rows":[{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":15,"grace":3,"trial":1,"rps":19999.7333,"cpu":291.9191,"ram":41.8945,"driver":62.6788,"host":92.38,"avail":182,"temp":64.99,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":300000,"sent_window":300000,"completed_window":299996,"sent":300000,"completed":300000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":168,"p50":1,"p95":4,"p99":7,"drain":0.0001,"elapsed":15.0001},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":15,"grace":3,"trial":2,"rps":19999.6,"cpu":292.8469,"ram":41.8945,"driver":60.9015,"host":91.8339,"avail":187,"temp":63.914,"updates":4101,"overdue":0,"swap_out":0,"swap_in":0,"offered":300000,"sent_window":300000,"completed_window":299994,"sent":300000,"completed":300000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":408,"p50":1,"p95":7,"p99":17,"drain":0.0004,"elapsed":15.0004},{"n":4096,"cadence":15,"workers":3,"rate":20000,"seconds":15,"grace":3,"trial":3,"rps":19999.6667,"cpu":293.1905,"ram":41.8945,"driver":61.0278,"host":91.7075,"avail":187,"temp":63.914,"updates":4096,"overdue":0,"swap_out":0,"swap_in":0,"offered":300000,"sent_window":299999,"completed_window":299995,"sent":300000,"completed":300000,"unsent":0,"missing":0,"late100":0,"late1000":0,"peak_queue":559,"p50":1,"p95":10,"p99":25,"drain":0.0002,"elapsed":15.0002},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":15,"grace":3,"trial":1,"rps":20832.8,"cpu":299.6771,"ram":41.8203,"driver":54.0791,"host":90.691,"avail":187,"temp":57.996,"updates":4327,"overdue":0,"swap_out":0,"swap_in":0,"offered":330000,"sent_window":312684,"completed_window":312492,"sent":330000,"completed":330000,"unsent":0,"missing":0,"late100":288716,"late1000":0,"peak_queue":17509,"p50":411,"p95":800,"p99":842,"drain":0.8587,"elapsed":15.8587},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":15,"grace":3,"trial":2,"rps":20680.8,"cpu":299.7412,"ram":41.8203,"driver":54.08,"host":90.8213,"avail":187,"temp":61.224,"updates":4369,"overdue":0,"swap_out":0,"swap_in":0,"offered":330000,"sent_window":310404,"completed_window":310212,"sent":330000,"completed":330000,"unsent":0,"missing":0,"late100":304300,"late1000":0,"peak_queue":19790,"p50":489,"p95":911,"p99":955,"drain":0.9676,"elapsed":15.9676},{"n":4096,"cadence":15,"workers":3,"rate":22000,"seconds":15,"grace":3,"trial":3,"rps":20662.2667,"cpu":299.8689,"ram":41.8203,"driver":54.105,"host":90.8146,"avail":187,"temp":63.376,"updates":4369,"overdue":0,"swap_out":0,"swap_in":0,"offered":330000,"sent_window":310126,"completed_window":309934,"sent":330000,"completed":330000,"unsent":0,"missing":0,"late100":307868,"late1000":0,"peak_queue":20069,"p50":502,"p95":924,"p99":968,"drain":0.979,"elapsed":15.979},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":15,"grace":3,"trial":1,"rps":20677,"cpu":298.5177,"ram":41.8438,"driver":54.1642,"host":91.2489,"avail":182,"temp":66.066,"updates":4915,"overdue":0,"swap_out":0,"swap_in":0,"offered":450000,"sent_window":310347,"completed_window":310155,"sent":370585,"completed":370585,"unsent":79415,"missing":0,"late100":364086,"late1000":303852,"peak_queue":139845,"p50":2789,"p95":5372,"p99":5600,"drain":3.0095,"elapsed":18.0095},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":15,"grace":3,"trial":2,"rps":20466.5333,"cpu":298.5786,"ram":41.8438,"driver":54.2475,"host":91.2985,"avail":181,"temp":64.452,"updates":4915,"overdue":0,"swap_out":0,"swap_in":0,"offered":450000,"sent_window":307190,"completed_window":306998,"sent":368903,"completed":368903,"unsent":81097,"missing":0,"late100":364428,"late1000":305109,"peak_queue":143004,"p50":2826,"p95":5430,"p99":5657,"drain":3.0093,"elapsed":18.0093},{"n":4096,"cadence":15,"workers":3,"rate":30000,"seconds":15,"grace":3,"trial":3,"rps":20549.5333,"cpu":299.8861,"ram":41.8438,"driver":54.9963,"host":91.1228,"avail":183,"temp":64.452,"updates":4915,"overdue":0,"swap_out":0,"swap_in":0,"offered":450000,"sent_window":308435,"completed_window":308243,"sent":369967,"completed":369967,"unsent":80033,"missing":0,"late100":365755,"late1000":306367,"peak_queue":141759,"p50":2848,"p95":5391,"p99":5621,"drain":3.0094,"elapsed":18.0094}]};
+</script>
+<script>
+const INTERVAL_DATA = {"n":4096,"cadence":15,"workers":3,"seconds":15,"grace":3,"columns":["span_s","sent","on_time","from_earlier","replied_later","unsent","missing","pending_end","inflight_end"],"trials":[{"rate":20000,"trial":1,"intervals":[[1,20000,19996,0,4,0,0,0,4],[1,20000,19894,4,106,0,0,0,106],[1,19999,19997,106,3,0,0,1,2],[1,20000,19996,3,4,0,0,1,3],[1,20001,19996,4,4,0,0,0,4],[1,20000,19996,4,4,0,0,0,4],[1,20000,19996,4,4,0,0,0,4],[1,20000,19995,4,5,0,0,0,5],[1,20000,19957,5,43,0,0,0,43],[1,20000,19995,43,5,0,0,0,5],[1,19999,19995,5,5,0,0,1,4],[1,20001,19977,5,23,0,0,0,23],[1,20000,19997,23,3,0,0,0,3],[1,20000,19943,3,57,0,0,0,57],[1,19998,19994,57,6,0,0,2,4],[0.0004346770001575351,2,0,6,0,0,0,0,0]]},{"rate":22000,"trial":1,"intervals":[[1,20853,20661,0,1339,0,0,1147,192],[1,20643,19304,1339,2696,0,0,2504,192],[1,20637,17941,2696,4059,0,0,3867,192],[1,20642,16583,4059,5417,0,0,5225,192],[1,20650,15233,5417,6767,0,0,6575,192],[1,20607,13840,6767,8160,0,0,7968,192],[1,20649,12489,8160,9511,0,0,9319,192],[1,20658,11147,9511,10853,0,0,10661,192],[1,20654,9801,10853,12199,0,0,12007,192],[1,20659,8460,12199,13540,0,0,13348,192],[1,20643,7103,13540,14897,0,0,14705,192],[1,20617,5720,14897,16280,0,0,16088,192],[1,20632,4352,16280,17648,0,0,17456,192],[1,20607,2959,17648,19041,0,0,18849,192],[1,20633,1592,19041,20408,0,0,20216,192],[1,20216,0,20376,0,0,0,0,32],[0.004404063998663332,0,0,32,0,0,0,0,0]]},{"rate":30000,"trial":1,"intervals":[[1,19789,19597,0,10403,0,0,10211,192],[1,20535,10132,10403,19868,0,0,19676,192],[1,20521,653,19868,29347,0,0,29155,192],[1,20528,0,20528,30000,0,0,38627,192],[1,20533,0,20533,30000,0,0,48094,192],[1,20522,0,20522,30000,0,0,57572,192],[1,20534,0,20534,30000,0,0,67038,192],[1,20527,0,20527,30000,0,0,76511,192],[1,20519,0,20519,30000,0,0,85992,192],[1,20506,0,20506,30000,0,0,95486,192],[1,20510,0,20510,30000,0,0,104976,192],[1,20556,0,20556,30000,0,0,114420,192],[1,20529,0,20529,8497,21503,0,123891,192],[1,20533,0,20533,0,30000,0,133358,192],[1,20524,0,20524,0,30000,0,142834,192],[1,20453,0,20453,0,0,0,122381,192],[1,20452,0,20452,0,0,0,101929,192],[1,20426,0,20426,0,0,0,81503,192],[0.009374367000418715,0,0,192,0,0,0,81503,0]]},{"rate":30000,"trial":2,"intervals":[[1,19903,19711,0,10289,0,0,10097,192],[1,20489,10200,10289,19800,0,0,19608,192],[1,20472,672,19800,29328,0,0,29136,192],[1,20440,0,20441,30000,0,0,38696,191],[1,20458,0,20457,30000,0,0,48238,192],[1,20471,0,20471,30000,0,0,57767,192],[1,20489,0,20489,30000,0,0,67278,192],[1,20452,0,20452,30000,0,0,76826,192],[1,20474,0,20474,30000,0,0,86352,192],[1,20412,0,20413,30000,0,0,95940,191],[1,20465,0,20464,30000,0,0,105475,192],[1,20434,0,20434,30000,0,0,115041,192],[1,20479,0,20479,7544,22456,0,124562,192],[1,20458,0,20458,0,30000,0,134104,192],[1,20432,0,20432,0,30000,0,143672,192],[1,20389,0,20389,0,0,0,123283,192],[1,20415,0,20415,0,0,0,102868,192],[1,20412,0,20412,0,0,0,82456,192],[0.009380138995766174,0,0,192,0,0,0,82456,0]]},{"rate":22000,"trial":2,"intervals":[[1,19886,19694,0,2306,0,0,2114,192],[1,20481,18175,2306,3825,0,0,3633,192],[1,20532,16707,3825,5293,0,0,5101,192],[1,20522,15229,5293,6771,0,0,6579,192],[1,20548,13777,6771,8223,0,0,8031,192],[1,20560,12337,8223,9663,0,0,9471,192],[1,20540,10877,9663,11123,0,0,10931,192],[1,20475,9352,11123,12648,0,0,12456,192],[1,20521,7873,12648,14127,0,0,13935,192],[1,20548,6421,14127,15579,0,0,15387,192],[1,20538,4960,15579,17040,0,0,16849,191],[1,20541,3500,17040,18500,0,0,18308,192],[1,20533,2033,18500,19967,0,0,19775,192],[1,20515,548,19967,21452,0,0,21260,192],[1,20519,0,20519,22000,0,0,22741,192],[1,20398,0,20398,0,0,0,2343,192],[0.1305794750005589,2343,0,2535,0,0,0,0,0]]},{"rate":20000,"trial":2,"intervals":[[1,19925,19736,0,264,0,0,75,189],[1,20074,19958,264,42,0,0,1,41],[1,20001,19962,42,38,0,0,0,38],[1,19999,19956,38,44,0,0,1,43],[1,20000,19976,44,24,0,0,1,23],[1,20000,19977,24,23,0,0,1,22],[1,20001,19954,23,46,0,0,0,46],[1,20000,19959,46,41,0,0,0,41],[1,19999,19957,41,43,0,0,1,42],[1,20001,19955,43,45,0,0,0,45],[1,19999,19976,45,24,0,0,1,23],[1,20001,19955,24,45,0,0,0,45],[1,20000,19985,45,15,0,0,0,15],[1,20000,19976,15,24,0,0,0,24],[1,20000,19959,24,41,0,0,0,41],[0.001929368001583498,0,0,41,0,0,0,0,0]]},{"rate":20000,"trial":3,"intervals":[[1,19826,19634,0,366,0,0,174,192],[1,20173,19978,366,22,0,0,1,21],[1,20001,19963,22,37,0,0,0,37],[1,20000,19991,37,9,0,0,0,9],[1,20000,19996,9,4,0,0,0,4],[1,19999,19965,4,35,0,0,1,34],[1,20001,19985,35,15,0,0,0,15],[1,20000,19994,15,6,0,0,0,6],[1,19999,19992,6,8,0,0,1,7],[1,20000,19958,8,42,0,0,1,41],[1,20000,19963,42,37,0,0,1,36],[1,20001,19993,37,7,0,0,0,7],[1,19999,19994,7,6,0,0,1,5],[1,20001,19994,6,6,0,0,0,6],[1,20000,19988,6,12,0,0,0,12],[0.000793254999734927,0,0,12,0,0,0,0,0]]},{"rate":22000,"trial":3,"intervals":[[1,20064,19872,0,2128,0,0,1936,192],[1,20522,18394,2128,3606,0,0,3414,192],[1,20531,16925,3606,5075,0,0,4883,192],[1,20542,15467,5075,6533,0,0,6341,192],[1,20476,13943,6533,8057,0,0,7865,192],[1,20493,12436,8057,9564,0,0,9372,192],[1,20505,10941,9564,11059,0,0,10867,192],[1,20508,9449,11059,12551,0,0,12359,192],[1,20507,7956,12551,14044,0,0,13852,192],[1,20514,6470,14044,15530,0,0,15338,192],[1,20496,4966,15530,17034,0,0,16842,192],[1,20500,3466,17034,18534,0,0,18342,192],[1,20513,1979,18534,20021,0,0,19829,192],[1,20547,526,20021,21474,0,0,21282,192],[1,20571,0,20571,22000,0,0,22711,192],[1,20379,0,20379,0,0,0,2332,192],[0.131759019997844,2332,0,2524,0,0,0,0,0]]},{"rate":30000,"trial":3,"intervals":[[1,19878,19686,0,10314,0,0,10122,192],[1,20444,10131,10314,19869,0,0,19678,191],[1,20441,571,19869,29429,0,0,29237,192],[1,20417,0,20417,30000,0,0,38820,192],[1,20374,0,20374,30000,0,0,48446,192],[1,20445,0,20445,30000,0,0,58001,192],[1,20407,0,20407,30000,0,0,67594,192],[1,20401,0,20401,30000,0,0,77193,192],[1,20416,0,20416,30000,0,0,86777,192],[1,20452,0,20452,30000,0,0,96325,192],[1,20399,0,20399,30000,0,0,105926,192],[1,20423,0,20423,30000,0,0,115503,192],[1,20406,0,20406,6904,23096,0,125097,192],[1,20442,0,20442,0,30000,0,134655,192],[1,20440,0,20440,0,30000,0,144215,192],[1,20392,0,20392,0,0,0,123823,192],[1,20346,0,20346,0,0,0,103477,192],[1,20381,0,20381,0,0,0,83096,192],[0.009419834001164418,0,0,192,0,0,0,83096,0]]}]};
 </script>
 <script>
 "use strict";
@@ -424,6 +448,142 @@ function drawLonger() {
         row("Host CPU", "all programs", l => dec(l.med.host) + "%"),
         row("Server memory", null, l => dec(l.med.ram) + " MiB"))),
     h("i", { class: "edge", "aria-hidden": "true", style: `--at:${edge / loads.length}` }));
+}
+
+/* ---------- 15 s load, second by second: nine further Pi trials with their own two CSVs ---------- */
+const seconds = { trials: [], buttons: [], now: null };
+function startSeconds() {
+  const D = INTERVAL_DATA, S = D.seconds, limit = S + D.grace;
+  seconds.trials = D.trials.map(t => {
+    const slots = t.intervals.map((cells, i) => {
+      const r = Object.fromEntries(D.columns.map((k, c) => [k, cells[c]]));
+      return { ...r, offered: i < S ? t.rate : 0, answered: r.on_time + r.from_earlier, waiting: r.pending_end + r.inflight_end };
+    });
+    const sum = k => slots.reduce((a, r) => a + r[k], 0);
+    return { rate: t.rate, trial: t.trial, slots, rps: slots.slice(0, S).reduce((a, r) => a + r.answered, 0) / S,
+      unsent: sum("unsent"), missing: sum("missing"), drain: sum("span_s") - S };
+  });
+  const rates = [...new Set(seconds.trials.map(t => t.rate))].sort((a, b) => a - b);
+  for (const rate of rates) {
+    const ranked = seconds.trials.filter(t => t.rate === rate).sort((a, b) => a.rps - b.rps);
+    ranked[(ranked.length - 1) >> 1].middle = true;
+  }
+  const choose = find => () => { hideTip(); seconds.now = seconds.trials.find(find); drawSeconds(); };
+  const button = (text, find, on) => { const node = h("button", { type: "button", onclick: choose(find) }, text); seconds.buttons.push([node, on]); return node; };
+  // A load opens on its median trial, as the bars above do.
+  clear("secondsRates", rates.map(rate => button(int(rate), t => t.rate === rate && t.middle, t => t.rate === rate)));
+  clear("secondsTrials", [1, 2, 3].map(n => button(String(n), t => t.rate === seconds.now.rate && t.trial === n, t => t.trial === n)));
+
+  $("secondsSub").textContent = `Nine separate trials of the local socket prototype, not part of the table above. ${int(D.n)} controllers, ${dec(D.cadence)} s updates, ${plural(D.workers, "worker")}. Reads are offered for ${dec(S)} s. Queued reads can then be sent for up to ${dec(D.grace)} s more.`;
+  $("secondsCap").append(...info("15 s load, second by second", [
+    `No trial offered reads for longer than ${dec(S)} s. At ${dec(limit)} s sending stops, and only answers to reads already sent are still received.`,
+    "A read counts as answered in a later second when its answer arrives in a later one-second slot than the one it was scheduled in. The Late row in the table is different: it counts from the end of the load.",
+    "Never sent means the read was still queued when sending stopped. Lost means it was sent and no answer came. The CSV calls this missing.",
+    "All nine trials use the same scales. The last slot ends with the last answer, so it is shorter than a second.",
+    "These are reads over local Unix sockets, not BACnet network rates."].join("\n\n")));
+  $("trialsCsv").textContent = `Trials CSV (${plural(seconds.trials.length, "row")})`;
+  $("secondsCsv").textContent = `Per-second CSV (${plural(seconds.trials.reduce((a, t) => a + t.slots.length, 0), "row")})`;
+  const none = k => seconds.trials.some(t => t[k]) ? "" : ": none";
+  clear("secondsLegend",
+    h("span", null, h("i", { style: "width:16px;border-top:2px dashed var(--ink)" }), "Offered"),
+    [["var(--in)", "Answered in the same second"], ["var(--after)", "Answered in a later second"], ["var(--never)", "Never sent" + none("unsent")],
+      ["var(--lost)", "Sent, never answered (lost)" + none("missing")], ["var(--wait)", "Waiting: queued, or sent and not answered yet"]]
+      .map(([color, name]) => h("span", null, sw(color), name)));
+  seconds.now = seconds.trials.find(t => t.rate === 22000 && t.middle);
+  drawSeconds();
+}
+function drawSeconds() {
+  const t = seconds.now, S = INTERVAL_DATA.seconds, limit = S + INTERVAL_DATA.grace, slots = t.slots;
+  for (const [node, on] of seconds.buttons) node.setAttribute("aria-pressed", String(on(t)));
+  $("secondsStory").textContent = `Trial ${t.trial} at ${int(t.rate)} reads/s answered ${int(t.rps)} reads/s during the ${dec(S)} s load${t.middle ? ", the median of three trials" : ""}. `
+    + `${plural(slots[S - 1].waiting, "read")} were still waiting when the load ended. `
+    + (t.unsent ? `Sending stopped ${dec(limit - S)} s later with ${int(t.unsent)} never sent. ` : "")
+    + (t.missing ? `${int(t.missing)} sent reads were lost. The last answer came ` : "Every read sent was answered, the last ")
+    + `${sec(t.drain)} after the load.`;
+
+  const host = $("secondsPlot"), W = Math.max(260, host.clientWidth), L = 54, R = 16;
+  const most = Math.max(...seconds.trials.map(x => x.slots.length)), top = k => Math.max(...seconds.trials.flatMap(x => x.slots.map(r => r[k])));
+  const X = v => L + v / most * (W - L - R);
+  let edge = 34;                                              // the two phase labels sit above the first panel
+  const panel = (name, max, want, height) => {
+    const y = linear(max, short, want), from = edge + 30, to = from + height;
+    edge = to + 12;
+    return { name, y, from, to, Y: v => to - y.at(v) * height };
+  };
+  const answers = panel("Reads answered in each second", top("offered"), 3, 104);
+  const queue = panel("Waiting at the end of each second", top("waiting"), 2, 76);
+  const outcome = panel("Final outcome, by second scheduled", top("offered"), 3, 104);
+  const H = outcome.to + 46;
+  const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img",
+    "aria-label": `Answers, waiting reads and final outcomes for each second of trial ${t.trial} at ${int(t.rate)} reads per second. Use the arrow keys to read each second. The per-second CSV has the same numbers.` });
+  for (const p of [answers, queue, outcome]) {
+    svg.append(s("text", { class: "name", x: 0, y: p.from - 14 }, p.name));
+    for (const v of p.y.ticks) svg.append(
+      s("line", { x1: L, x2: W - R, y1: p.Y(v), y2: p.Y(v), stroke: v ? "var(--hair)" : "var(--axis)" }),
+      s("text", { x: L - 9, y: p.Y(v) + 4, "text-anchor": "end" }, p.y.fmt(v)));
+  }
+  // The later label is on the upper line, so neither text crosses the other's rule on a phone.
+  for (const [at, y, text] of [[limit, 12, `Sending limit, ${dec(limit)} s`], [S, 29, `Load ends, ${dec(S)} s`]]) svg.append(
+    s("line", { x1: X(at), x2: X(at), y1: y - 10, y2: outcome.to, stroke: "var(--ink-3)" }),
+    s("text", { x: X(at) - 6, y, "text-anchor": "end" }, text));
+  for (const v of [0, 5, 10, S, limit]) svg.append(s("text", { x: X(v), y: outcome.to + 18, "text-anchor": "middle" }, String(v)));
+  svg.append(s("text", { x: W - R, y: H - 6, "text-anchor": "end" }, "Seconds since the load started"));
+
+  const layer = s("g", { class: "measurements" });
+  svg.append(layer);
+  const stack = (p, r, i, parts) => {
+    let base = 0;
+    for (const [k, color] of parts) {
+      if (!r[k]) continue;
+      layer.append(s("rect", { x: X(i) + 1, width: Math.max(1.5, X(i + r.span_s) - X(i) - 2), y: p.Y(base + r[k]), height: p.Y(base) - p.Y(base + r[k]), fill: color }));
+      base += r[k];
+    }
+  };
+  slots.forEach((r, i) => {
+    stack(answers, r, i, [["on_time", "var(--in)"], ["from_earlier", "var(--after)"]]);
+    stack(outcome, r, i, [["on_time", "var(--in)"], ["replied_later", "var(--after)"], ["unsent", "var(--never)"], ["missing", "var(--lost)"]]);
+  });
+  const line = slots.map((r, i) => X(i + r.span_s) + " " + queue.Y(r.waiting)).join("L"), end = X(slots.length - 1 + slots.at(-1).span_s);
+  const peak = slots.reduce((a, r, i) => r.waiting > slots[a].waiting ? i : a, 0);
+  layer.append(
+    s("path", { d: `M${X(0)} ${queue.to}L${line}L${end} ${queue.to}Z`, fill: "var(--wait)" }),
+    s("path", { d: `M${X(0)} ${queue.to}L${line}`, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-linejoin": "round" }),
+    s("path", { d: `M${X(0)} ${answers.Y(t.rate)}H${X(S)}V${answers.to}`, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+    s("text", { class: "val", x: X(peak + slots[peak].span_s) - 8, y: queue.Y(slots[peak].waiting) - 7, "text-anchor": peak ? "end" : "start" }, int(slots[peak].waiting)));
+
+  const mark = s("rect", { y: answers.from, height: outcome.to - answers.from, fill: "rgb(20 48 92 / .1)", visibility: "hidden" });
+  svg.append(mark);
+  let at = -1;
+  function show(i, cx, cy) {
+    at = i;
+    const r = slots[i], load = i < S, box = svg.getBoundingClientRect(), color = (name, value, label) => ({ color: `var(--${name})`, value: int(value), label });
+    mark.setAttribute("x", X(i));
+    mark.setAttribute("width", X(i + 1) - X(i));
+    mark.setAttribute("visibility", "visible");
+    showTip(cx ?? box.left + X(i + .5), cy ?? box.top + answers.from, r.span_s === 1 ? `Second ${i} to ${i + 1}${load ? "" : ", after the load"}` : `From ${i} s to the last answer, ${sec(r.span_s)}`, [
+      { value: int(r.answered), label: load ? `answered, of ${int(r.offered)} offered` : "answered, none offered" },
+      ...(load ? [color("in", r.on_time, "scheduled in this second")] : []),
+      color("after", r.from_earlier, "scheduled in earlier seconds"),
+      i === slots.length - 1 && t.unsent ? color("never", r.waiting, "left in the queue, never sent") : color("wait", r.waiting, `waiting at the end, ${int(r.pending_end)} not sent yet`),
+      ...(load ? [color("after", r.replied_later, "scheduled now, answered later"), color("never", r.unsent, "scheduled now, never sent"), color("lost", r.missing, "scheduled now, lost")] : [])]);
+  }
+  function off() { at = -1; mark.setAttribute("visibility", "hidden"); hideTip(); }
+  function move(e) {
+    const i = Math.floor((e.clientX - svg.getBoundingClientRect().left - L) / (W - L - R) * most);
+    show(Math.max(0, Math.min(slots.length - 1, i)), e.clientX, e.clientY);
+  }
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", off);
+  svg.addEventListener("blur", off);
+  svg.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (e.key === "Escape") off();
+    if (!step) return;
+    e.preventDefault();
+    show(at < 0 ? (step > 0 ? 0 : slots.length - 1) : Math.max(0, Math.min(slots.length - 1, at + step)));
+  });
+  host.replaceChildren(svg);
 }
 
 /* ---------- configuration picker ---------- */
@@ -810,10 +970,10 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;                          // a phone's address bar changes only the height
   width = innerWidth;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => { drawCharts(); fades(); });
+  frame = requestAnimationFrame(() => { drawCharts(); if (seconds.now) drawSeconds(); fades(); });
 });
 drawHero(); drawFate(); drawBurst(); drawPicker(); drawCharts(); drawTable(); drawMethod();
-if (!isWindows) drawLonger();
+if (!isWindows) { drawLonger(); startSeconds(); }
 // The report was hidden while the page loaded, so go to a linked section now that it has its full height.
 const linked = $(location.hash.slice(1));
 if (linked) linked.scrollIntoView();
