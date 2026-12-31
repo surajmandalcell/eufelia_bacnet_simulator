@@ -1,0 +1,9 @@
+when:
+  - event: push
+    branch: [main, master, pr/*]
+
+steps:
+  - name: test
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    commands:
+      - dotnet test -c Release
